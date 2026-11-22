@@ -329,6 +329,7 @@
                 document.getElementById('topNav').classList.remove('hidden');
                 fetchConfig();
             } else { 
+                // 未核准帳號顯示申請表單
                 document.getElementById('loginArea').classList.add('hidden');
                 document.getElementById('applyForm').classList.remove('hidden');
                 
@@ -366,13 +367,11 @@
         if (tab === 'report') loadReports();
     }
 
-    // 讀取班級 (Users) 與 單元 (Questions) 下拉選單
     async function fetchConfig() {
         try {
             const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "getConfig", ssId: userSSID }) });
             configData = await res.json();
             
-            // 填入班級下拉選單
             const clsSelect = document.getElementById('select-class');
             clsSelect.innerHTML = '<option value="">-- 請選擇班級 --</option>';
             if (configData.classes && configData.classes.length > 0) {
@@ -381,7 +380,6 @@
                 clsSelect.innerHTML = '<option value="">尚無班級名單(請先上傳名單)</option>';
             }
 
-            // 填入單元下拉選單
             const untSelect = document.getElementById('select-unit');
             untSelect.innerHTML = '<option value="">-- 請選擇單元 --</option>';
             if (configData.units && configData.units.length > 0) {
@@ -411,7 +409,7 @@
                 const result = await res.json();
                 hideLoading();
                 alert(result.message || "處理成功");
-                fetchConfig(); // 重新整理下拉清單
+                fetchConfig();
             } catch (err) { hideLoading(); alert("上傳失敗"); }
         };
         reader.readAsArrayBuffer(fileInput.files[0]);
@@ -441,7 +439,6 @@
 
     async function startQuiz() {
         showExamSubView('view-quiz'); showLoading("載入題目中...");
-        // 僅傳遞單元名稱抓取題目
         const res = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "getQuestions", ssId: userSSID, unit: currentExam.unit }) });
         quizData = await res.json(); 
         hideLoading(); 
@@ -543,7 +540,6 @@
         XLSX.utils.book_append_sheet(wb, ws, "Sheet1"); XLSX.writeFile(wb, filename);
     }
 
-    // 匯出 7 欄格式 (單元、題目、選項1~4、答案)
     function downloadExamExcel(qs, unt) {
         const rows = qs.map(q => [unt, q.q, q.a1, q.a2, q.a3, q.a4, q.ans]);
         const ws = XLSX.utils.aoa_to_sheet([["單元", "題目", "選項1", "選項2", "選項3", "選項4", "正確答案"], ...rows]);
