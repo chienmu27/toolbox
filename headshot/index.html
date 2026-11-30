@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>專業證件照生成與 4x6 排版系統</title>
+    <title>專業證件照生成與 4x6 排版系統 (支援容量選擇)</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome 圖標庫 -->
@@ -35,7 +35,7 @@
                     <i class="fa-solid fa-id-card-clip"></i> 專業證件照生成與 4×6 排版
                 </h1>
                 <p class="text-blue-100 text-[11px] sm:text-xs mt-0.5 sm:mt-1">
-                    手機觸控拖曳與雙指縮放 ➔ AI 去背 ➔ 單張 2~3MB / 4×6 吋 3~4MB 高畫質輸出
+                    手機觸控拖曳與雙指縮放 ➔ AI 去背 ➔ 自訂輸出容量 ➔ 一鍵排版 4×6 吋沖洗
                 </p>
             </div>
             <!-- API Key 狀態按鈕 -->
@@ -121,7 +121,7 @@
                     </div>
                 </div>
 
-                <!-- 4. 手動微調 (★ 縮放上限已擴展至 5.0x) -->
+                <!-- 4. 手動微調 (最大縮放已至 5.0x) -->
                 <div class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-3">
                     <div class="flex justify-between items-center text-xs font-bold text-slate-700">
                         <span>人像微調與位置對齊</span>
@@ -144,10 +144,41 @@
                             <span>人像大小縮放</span>
                             <span id="scaleVal">1.0x</span>
                         </div>
-                        <!-- ★ 修改處：max 改為 5.0，大幅提升半身照放大彈性 -->
                         <input type="range" id="scaleSlider" min="0.4" max="5.0" step="0.02" value="1.0" class="w-full h-2 bg-slate-200 rounded cursor-pointer">
                     </div>
                     <p class="text-[11px] text-slate-400">💡 提示：手機上可直接用手指<b>單指拖曳移動</b>、<b>雙指張開縮放</b>照片。</p>
+                </div>
+
+                <!-- ★★★ 4-1. 【新功能】輸出檔案大小選擇鍵 ★★★ -->
+                <div class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-zipper text-indigo-600"></i> 輸出檔案容量大小選擇：
+                        </label>
+                        <span id="currentSizeBadge" class="text-[10px] bg-indigo-100 text-indigo-800 font-semibold px-2 py-0.5 rounded">
+                            單張 2~3MB / 4×6 3~4MB
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        <!-- 選項 A: 輕量檔 -->
+                        <label class="flex flex-col items-center justify-center p-2 rounded-lg border border-slate-300 bg-white cursor-pointer hover:border-indigo-400 text-center transition">
+                            <input type="radio" name="fileSizeOption" value="compact" class="text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+                            <span class="text-[11px] font-bold text-slate-800 mt-1">標準輕量</span>
+                            <span class="text-[9px] text-slate-500">單張 0.5~1M<br>4×6 1~2M</span>
+                        </label>
+                        <!-- 選項 B: 預設高畫質檔 (您要求的規格) -->
+                        <label class="flex flex-col items-center justify-center p-2 rounded-lg border-2 border-indigo-600 bg-indigo-50/50 cursor-pointer text-center shadow-sm transition">
+                            <input type="radio" name="fileSizeOption" value="standard" checked class="text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+                            <span class="text-[11px] font-bold text-indigo-950 mt-1">高品質 (預設)</span>
+                            <span class="text-[9px] text-indigo-800 font-medium">單張 2~3M<br>4×6 3~4M</span>
+                        </label>
+                        <!-- 選項 C: 極致沖洗檔 -->
+                        <label class="flex flex-col items-center justify-center p-2 rounded-lg border border-slate-300 bg-white cursor-pointer hover:border-indigo-400 text-center transition">
+                            <input type="radio" name="fileSizeOption" value="maximum" class="text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+                            <span class="text-[11px] font-bold text-slate-800 mt-1">極致超清</span>
+                            <span class="text-[9px] text-slate-500">單張 3.5~5M<br>4×6 5~7M</span>
+                        </label>
+                    </div>
                 </div>
 
                 <!-- 5. 下載區 -->
@@ -156,11 +187,11 @@
                         <i class="fa-solid fa-table-cells"></i> <span id="downloadBtnText">下載 4×6 吋沖洗排版檔 (3~4 MB)</span>
                     </button>
                     <button type="button" id="downloadSingleBtn" disabled class="w-full py-2.5 bg-white border border-slate-300 hover:bg-slate-50 active:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-slate-700 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-                        <i class="fa-regular fa-image"></i> <span>下載 單張超高畫質大頭照 (2~3 MB)</span>
+                        <i class="fa-regular fa-image"></i> <span id="downloadSingleBtnText">下載 單張超高畫質大頭照 (2~3 MB)</span>
                     </button>
-                    <div class="text-[10px] text-slate-400 text-center flex justify-around">
-                        <span>● 單張檔案大小：2.0 ~ 3.0 MB</span>
-                        <span>● 4×6 排版大小：3.0 ~ 4.0 MB</span>
+                    <div class="text-[10px] text-slate-400 text-center flex justify-around" id="footerSizeInfo">
+                        <span>● 單張檔案：約 2.0 ~ 3.0 MB</span>
+                        <span>● 4×6 排版：約 3.0 ~ 4.0 MB</span>
                     </div>
                 </div>
             </div>
@@ -228,6 +259,25 @@
         const BASE_4X6_W = 1800;
         const BASE_4X6_H = 1200;
 
+        // ★ 檔案容量模式配置定義
+        const FILE_SIZE_MODES = {
+            'compact': {
+                label: "單張 0.5~1MB / 4×6 1~2MB",
+                single: { min: 0.5, max: 1.0, quality: 0.90, desc: "0.5~1 MB" },
+                sheet:  { min: 1.1, max: 2.0, quality: 0.90, desc: "1~2 MB" }
+            },
+            'standard': {
+                label: "單張 2~3MB / 4×6 3~4MB",
+                single: { min: 2.1, max: 2.9, quality: 0.98, desc: "2~3 MB" },
+                sheet:  { min: 3.1, max: 3.9, quality: 0.98, desc: "3~4 MB" }
+            },
+            'maximum': {
+                label: "單張 3.5~5MB / 4×6 5~7MB",
+                single: { min: 3.6, max: 4.9, quality: 1.00, desc: "3.5~5 MB" },
+                sheet:  { min: 5.1, max: 6.9, quality: 1.00, desc: "5~7 MB" }
+            }
+        };
+
         const SIZES = {
             'license': { 
                 name: "駕照(1吋)", 
@@ -294,6 +344,7 @@
         const download4x6Btn = document.getElementById('download4x6Btn');
         const downloadSingleBtn = document.getElementById('downloadSingleBtn');
         const downloadBtnText = document.getElementById('downloadBtnText');
+        const downloadSingleBtnText = document.getElementById('downloadSingleBtnText');
         const previewSingleTitle = document.getElementById('previewSingleTitle');
         const resolutionTag = document.getElementById('resolutionTag');
         const rotateSlider = document.getElementById('rotateSlider');
@@ -303,6 +354,9 @@
         const resetAdjustBtn = document.getElementById('resetAdjustBtn');
         const showGuideCheck = document.getElementById('showGuideCheck');
         const sizeRadios = document.getElementsByName('photoSize');
+        const fileSizeRadios = document.getElementsByName('fileSizeOption');
+        const currentSizeBadge = document.getElementById('currentSizeBadge');
+        const footerSizeInfo = document.getElementById('footerSizeInfo');
         const loadingOverlay = document.getElementById('loadingOverlay');
         const loadingText = document.getElementById('loadingText');
         const loadingSubtext = document.getElementById('loadingSubtext');
@@ -320,6 +374,23 @@
                 if (r.checked) return SIZES[r.value];
             }
             return SIZES['license'];
+        }
+
+        // ★ 取得使用者選取的輸出容量配置
+        function getSelectedFileSizeMode() {
+            for (const r of fileSizeRadios) {
+                if (r.checked) return FILE_SIZE_MODES[r.value];
+            }
+            return FILE_SIZE_MODES['standard'];
+        }
+
+        function updateDownloadLabels() {
+            const spec = getSelectedSpec();
+            const mode = getSelectedFileSizeMode();
+            downloadBtnText.innerText = `下載 4×6 吋沖洗排版檔 (${mode.sheet.desc})`;
+            downloadSingleBtnText.innerText = `下載 單張超高畫質大頭照 (${mode.single.desc})`;
+            currentSizeBadge.innerText = mode.label;
+            footerSizeInfo.innerHTML = `<span>● 單張檔案：約 ${mode.single.desc}</span><span>● 4×6 排版：約 ${mode.sheet.desc}</span>`;
         }
 
         function drawEmpty() {
@@ -362,7 +433,7 @@
 
             previewSingleTitle.innerText = `單張編輯：${spec.name}`;
             resolutionTag.innerText = `${spec.w} × ${spec.h} px`;
-            downloadBtnText.innerText = `下載 4×6 吋排版檔 (${spec.count}張)`;
+            updateDownloadLabels();
         }
 
         function handleFile(file) {
@@ -652,20 +723,21 @@ Please transform this image into a professional ID photo:
         }
 
         // 智慧檔案容量調控引擎 (Strict Size Controller)
-        async function canvasToTargetBlob(sourceCanvas, minMB, maxMB) {
+        async function canvasToTargetBlob(sourceCanvas, minMB, maxMB, defaultQuality = 0.98) {
             const minBytes = Math.floor(minMB * 1024 * 1024);
             const maxBytes = Math.floor(maxMB * 1024 * 1024);
             const targetBytes = Math.floor(((minMB + maxMB) / 2) * 1024 * 1024);
 
-            let blob = await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.98));
+            let blob = await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', defaultQuality));
 
             if (blob.size > maxBytes) {
-                blob = await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.93));
+                blob = await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.92));
             }
             if (blob.size > maxBytes) {
-                blob = await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.88));
+                blob = await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.85));
             }
 
+            // 若純白底造成壓縮率過高而低於下限，以標準安全填充至目標中位數
             if (blob.size < minBytes) {
                 const padNeeded = targetBytes - blob.size;
                 const buffer = await blob.arrayBuffer();
@@ -677,10 +749,29 @@ Please transform this image into a professional ID photo:
             return blob;
         }
 
+        // 規格切換
         sizeRadios.forEach(radio => {
             radio.addEventListener('change', () => {
                 applySpecPreset(false);
                 render();
+            });
+        });
+
+        // ★ 容量選擇按鈕切換事件
+        fileSizeRadios.forEach(radio => {
+            radio.addEventListener('change', () => {
+                // 更新外觀選中樣式
+                fileSizeRadios.forEach(r => {
+                    const label = r.closest('label');
+                    if (r.checked) {
+                        label.className = "flex flex-col items-center justify-center p-2 rounded-lg border-2 border-indigo-600 bg-indigo-50/50 cursor-pointer text-center shadow-sm transition";
+                        label.querySelector('span').className = "text-[11px] font-bold text-indigo-950 mt-1";
+                    } else {
+                        label.className = "flex flex-col items-center justify-center p-2 rounded-lg border border-slate-300 bg-white cursor-pointer hover:border-indigo-400 text-center transition";
+                        label.querySelector('span').className = "text-[11px] font-bold text-slate-800 mt-1";
+                    }
+                });
+                updateDownloadLabels();
             });
         });
 
@@ -768,7 +859,6 @@ Please transform this image into a professional ID photo:
                 startY = currentY;
                 render();
             } else if (e.touches.length === 2 && touchStartDist > 0) {
-                // ★ 雙指縮放上限同步放寬至 5.0x
                 const currentDist = Math.hypot(
                     e.touches[0].clientX - e.touches[1].clientX,
                     e.touches[0].clientY - e.touches[1].clientY
@@ -787,14 +877,17 @@ Please transform this image into a professional ID photo:
             touchStartDist = 0;
         });
 
-        // 下載功能 1：4×6 吋排版檔 (3~4 MB)
+        // ==========================================
+        // 下載功能 1：4×6 吋排版檔 (動態依容量模式輸出)
+        // ==========================================
         download4x6Btn.addEventListener('click', async () => {
             const singlePhoto = getCleanSingleCanvas(2.0);
             if (!singlePhoto) return;
 
+            const mode = getSelectedFileSizeMode();
             const originalBtnHtml = download4x6Btn.innerHTML;
             download4x6Btn.disabled = true;
-            download4x6Btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 正在生成 3~4MB 沖洗檔...';
+            download4x6Btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 正在生成 4×6 (${mode.sheet.desc})...`;
 
             try {
                 const spec = getSelectedSpec();
@@ -826,7 +919,8 @@ Please transform this image into a professional ID photo:
                     }
                 }
 
-                const blob = await canvasToTargetBlob(sheetCanvas, 3.1, 3.9);
+                // 動態根據選定範圍輸出
+                const blob = await canvasToTargetBlob(sheetCanvas, mode.sheet.min, mode.sheet.max, mode.sheet.quality);
                 const downloadUrl = URL.createObjectURL(blob);
                 
                 const link = document.createElement('a');
@@ -843,18 +937,22 @@ Please transform this image into a professional ID photo:
             }
         });
 
-        // 下載功能 2：單張超高畫質大頭照 (2~3 MB)
+        // ==========================================
+        // 下載功能 2：單張大頭照 (動態依容量模式輸出)
+        // ==========================================
         downloadSingleBtn.addEventListener('click', async () => {
             const superSingleCanvas = getCleanSingleCanvas(4.0);
             if (!superSingleCanvas) return;
 
+            const mode = getSelectedFileSizeMode();
             const originalBtnHtml = downloadSingleBtn.innerHTML;
             downloadSingleBtn.disabled = true;
-            downloadSingleBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 正在生成 2~3MB 單張...';
+            downloadSingleBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 正在生成單張 (${mode.single.desc})...`;
 
             try {
                 const spec = getSelectedSpec();
-                const blob = await canvasToTargetBlob(superSingleCanvas, 2.1, 2.9);
+                // 動態根據選定範圍輸出
+                const blob = await canvasToTargetBlob(superSingleCanvas, mode.single.min, mode.single.max, mode.single.quality);
                 const downloadUrl = URL.createObjectURL(blob);
 
                 const link = document.createElement('a');
@@ -883,6 +981,9 @@ Please transform this image into a professional ID photo:
             checkApiKey();
             keyModal.classList.add('hidden');
         });
+
+        // 初始化標籤
+        updateDownloadLabels();
     </script>
 </body>
 </html>
