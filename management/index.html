@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>家中物品智慧管理系統</title>
   <!-- Google Identity Services (OAuth 2.0) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -17,7 +17,7 @@
     body {
       background-color: #f1f5f9;
       color: #1e293b;
-      padding: 16px;
+      padding: 12px;
     }
 
     .container {
@@ -25,138 +25,173 @@
       margin: 0 auto;
     }
 
-    /* 頂部功能列 */
+    /* 頂部列：確保手機端維持同一橫列 */
     .header-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       background: white;
-      padding: 12px 20px;
+      padding: 10px 14px;
       border-radius: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: nowrap;
+      gap: 6px;
     }
 
     .header-title {
-      font-size: 1.25rem;
+      font-size: 1.1rem;
       font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      white-space: nowrap;
     }
 
     .user-section {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
     }
-
-    .user-badge {
-      font-size: 0.75rem;
-      padding: 4px 8px;
-      border-radius: 20px;
-      background: #e2e8f0;
-      color: #475569;
-      font-weight: 600;
-    }
-
-    .user-badge.admin { background: #fee2e2; color: #dc2626; }
-    .user-badge.approved { background: #dcfce7; color: #16a34a; }
-    .user-badge.pending { background: #fef3c7; color: #d97706; }
 
     .btn {
-      padding: 7px 12px;
+      padding: 6px 10px;
       border-radius: 6px;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       cursor: pointer;
       border: 1px solid transparent;
       display: inline-flex;
       align-items: center;
       gap: 4px;
       font-weight: 500;
+      white-space: nowrap;
       transition: all 0.2s;
     }
 
     .btn-light { background: #fff; border-color: #cbd5e1; color: #334155; }
     .btn-light:hover { background: #f8fafc; }
     .btn-primary { background: #2563eb; color: #fff; }
-    .btn-primary:hover { background: #1d4ed8; }
     .btn-warning { background: #f59e0b; color: #fff; }
     .btn-danger { background: #ef4444; color: #fff; }
     .btn-edit { background: #f1f5f9; color: #0284c7; border-color: #bae6fd; }
     .btn-edit:hover { background: #e0f2fe; }
 
-    /* 表單區塊 */
-    .card {
-      background: white;
+    .user-badge {
+      font-size: 0.7rem;
+      padding: 3px 6px;
       border-radius: 12px;
-      padding: 16px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-      margin-bottom: 16px;
+      background: #e2e8f0;
+      color: #475569;
+      font-weight: 600;
+      white-space: nowrap;
     }
+    .user-badge.admin { background: #fee2e2; color: #dc2626; }
+    .user-badge.approved { background: #dcfce7; color: #16a34a; }
+    .user-badge.pending { background: #fef3c7; color: #d97706; }
 
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
+    /* 控制列：分類與檢視模式切換 */
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 12px;
     }
 
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .form-group label {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: #64748b;
-    }
-
-    .form-group input, .form-group select {
-      border: 1px solid #cbd5e1;
-      padding: 8px 10px;
-      border-radius: 6px;
-      font-size: 0.9rem;
-      outline: none;
-    }
-
-    .form-group input:focus { border-color: #2563eb; }
-
-    /* 分類標籤篩選列 */
     .filter-bar {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 6px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      padding-bottom: 2px;
+      scrollbar-width: none;
     }
+    .filter-bar::-webkit-scrollbar { display: none; }
 
     .tag-btn {
       background: white;
       border: 1px solid #cbd5e1;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 0.85rem;
+      padding: 5px 12px;
+      border-radius: 18px;
+      font-size: 0.8rem;
       cursor: pointer;
       white-space: nowrap;
     }
-
     .tag-btn.active {
       background: #2563eb;
       color: white;
       border-color: #2563eb;
     }
 
-    /* 物品展示網格 */
+    .view-switch {
+      display: flex;
+      background: #e2e8f0;
+      border-radius: 8px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .view-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 9px;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .view-btn.active {
+      background: white;
+      color: #0f172a;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      font-weight: 600;
+    }
+
+    /* 表單區塊 */
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .form-group label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .form-group input, .form-group select {
+      border: 1px solid #cbd5e1;
+      padding: 7px 9px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    /* ================= 照片網格模式 ================= */
     .gallery-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
     }
 
     .item-card {
@@ -171,7 +206,7 @@
 
     .item-thumb-wrap {
       width: 100%;
-      height: 160px;
+      height: 150px;
       background-color: #f8fafc;
       position: relative;
     }
@@ -183,26 +218,25 @@
       cursor: pointer;
     }
 
-    /* 狀態標籤 (即期 / 過期) */
+    /* 狀態標籤 */
     .status-tag {
       position: absolute;
-      top: 8px;
-      right: 8px;
-      padding: 3px 8px;
+      top: 6px;
+      right: 6px;
+      padding: 2px 7px;
       border-radius: 4px;
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: #fff;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     }
     .status-expired { background: #ef4444; }
     .status-warning { background: #f59e0b; }
 
     .item-body {
-      padding: 12px;
+      padding: 10px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
       flex: 1;
     }
 
@@ -213,9 +247,9 @@
     }
 
     .item-detail {
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       color: #64748b;
-      line-height: 1.4;
+      line-height: 1.35;
     }
 
     .item-footer {
@@ -223,8 +257,79 @@
       justify-content: space-between;
       align-items: center;
       margin-top: auto;
-      padding-top: 8px;
+      padding-top: 6px;
       border-top: 1px solid #f1f5f9;
+    }
+
+    /* ================= 清單模式 (List View) ================= */
+    .gallery-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .list-item {
+      background: white;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .list-item:hover {
+      background: #f8fafc;
+    }
+
+    .list-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .list-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #f1f5f9;
+    }
+
+    .list-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+    }
+
+    .list-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .list-desc {
+      font-size: 0.75rem;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .list-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     /* 彈跳視窗共用 (Modal) */
@@ -243,41 +348,48 @@
     .modal-box {
       background: #fff;
       border-radius: 12px;
-      padding: 20px;
-      max-width: 500px;
+      padding: 18px;
+      max-width: 460px;
       width: 100%;
       box-shadow: 0 10px 25px rgba(0,0,0,0.2);
       max-height: 90vh;
       overflow-y: auto;
     }
-
-    .modal-img { max-width: 90vw; max-height: 90vh; border-radius: 6px; }
+    .modal-img { max-width: 92vw; max-height: 88vh; border-radius: 6px; }
 
     .hidden { display: none !important; }
+
+    /* 手機螢幕優化 (寬度小於 600px) */
+    @media (max-width: 600px) {
+      body { padding: 8px; }
+      .header-bar { padding: 8px 10px; }
+      .header-title { font-size: 0.95rem; }
+      .btn { padding: 5px 8px; font-size: 0.75rem; }
+      .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .item-thumb-wrap { height: 120px; }
+    }
   </style>
 </head>
 <body>
 
 <div class="container">
-  <!-- 頂部功能與登入狀態列 -->
+  <!-- 頂部功能與登入狀態列 (一排排列) -->
   <div class="header-bar">
     <div class="header-title">
-      📦 家中物品管理系統
+      📦 家中物品
     </div>
     
     <div class="user-section">
-      <!-- 提示說明按鈕 (取代佔版提示) -->
       <button class="btn btn-light" onclick="openInfoModal()">ℹ️ 說明</button>
       <button class="btn btn-light" onclick="loadItems()">🔄 重新整理</button>
 
-      <!-- Google 登入按鈕 -->
+      <!-- Google 登入按鈕掛載點 -->
       <div id="g_id_signin"></div>
 
-      <!-- 已登入資訊列 -->
-      <div id="userInfoBlock" class="hidden" style="display:flex; align-items:center; gap:8px;">
-        <span id="userName" style="font-size: 0.85rem; font-weight: 600;"></span>
+      <!-- 已登入狀態列 -->
+      <div id="userInfoBlock" class="hidden" style="display:flex; align-items:center; gap:6px;">
         <span id="userRoleBadge" class="user-badge">訪客</span>
-        <button id="btnApply" class="btn btn-warning hidden" onclick="applyAccess()">申請上傳權限</button>
+        <button id="btnApply" class="btn btn-warning hidden" onclick="applyAccess()">申請權限</button>
         <button class="btn btn-light" onclick="logout()">登出</button>
       </div>
     </div>
@@ -285,7 +397,7 @@
 
   <!-- 新增/拍照物品區 (僅限核准或管理者顯示) -->
   <div class="card hidden" id="uploadSection">
-    <h3 style="font-size: 1rem; margin-bottom: 12px;">➕ 記錄新物品 / 手機拍照</h3>
+    <h3 style="font-size: 0.95rem; margin-bottom: 10px;">➕ 記錄新物品 / 手機拍照</h3>
     <form id="itemForm" onsubmit="handleUpload(event)">
       <div class="form-grid">
         <div class="form-group">
@@ -294,11 +406,11 @@
         </div>
         <div class="form-group">
           <label>物品名稱 *</label>
-          <input type="text" id="itemName" required placeholder="如：葡萄乾、衛生紙">
+          <input type="text" id="itemName" required placeholder="如：葡萄乾、保鮮盒">
         </div>
         <div class="form-group">
           <label>分類</label>
-          <input type="text" id="categoryInput" list="categoryOptions" placeholder="選擇或直接輸入">
+          <input type="text" id="categoryInput" list="categoryOptions" placeholder="選擇或輸入">
           <datalist id="categoryOptions"></datalist>
         </div>
         <div class="form-group">
@@ -307,14 +419,14 @@
         </div>
         <div class="form-group">
           <label>存放位置</label>
-          <input type="text" id="itemLocation" placeholder="如：客廳零食櫃、廚房">
+          <input type="text" id="itemLocation" placeholder="如：客廳零食櫃">
         </div>
         <div class="form-group">
           <label>購買日期</label>
           <input type="date" id="purchaseDate">
         </div>
         <div class="form-group">
-          <label>保存期限 / 有效期限</label>
+          <label>保存期限</label>
           <input type="date" id="expiryDate">
         </div>
       </div>
@@ -322,25 +434,33 @@
     </form>
   </div>
 
-  <!-- 分類篩選按鈕列 -->
-  <div class="filter-bar" id="categoryTabs">
-    <button class="tag-btn active" onclick="filterCategory('全部')">全部</button>
+  <!-- 分類篩選與模式切換工具列 -->
+  <div class="controls-row">
+    <div class="filter-bar" id="categoryTabs">
+      <button class="tag-btn active" onclick="filterCategory('全部')">全部</button>
+    </div>
+
+    <!-- 模式切換按鈕 (仿 Google Drive) -->
+    <div class="view-switch">
+      <button class="view-btn active" id="btnViewGrid" onclick="switchView('grid')" title="照片模式">⊞ 照片</button>
+      <button class="view-btn" id="btnViewList" onclick="switchView('list')" title="清單模式">☰ 清單</button>
+    </div>
   </div>
 
-  <!-- 物品清單網格 -->
-  <div class="gallery-grid" id="itemsGallery"></div>
+  <!-- 物品清單容器 (動態套用 gallery-grid 或 gallery-list) -->
+  <div id="itemsContainer" class="gallery-grid"></div>
 </div>
 
-<!-- 說明彈跳視窗 (點按鈕才顯示) -->
+<!-- 說明彈跳視窗 -->
 <div id="infoModal" class="modal-overlay" onclick="closeInfoModal(event)">
   <div class="modal-box" onclick="event.stopPropagation()">
-    <h3 style="margin-bottom: 10px;">ℹ️ 系統權限與使用說明</h3>
-    <p style="font-size: 0.9rem; line-height: 1.6; color: #475569;">
-      1. <strong>訪客模式</strong>：未登入時僅提供瀏覽、過濾分類與照片放大查看功能。<br>
-      2. <strong>申請權限</strong>：點選 Google 帳號登入後，點擊「申請上傳權限」，待管理者在後台審核核准即可解鎖物品拍照上傳、編輯與刪除功能。<br>
-      3. <strong>即期提醒</strong>：當保存期限距離今天<strong>剩餘 20 天以內</strong>時，系統將自動於物品卡片標記即期提示。
+    <h3 style="margin-bottom: 8px;">ℹ️ 系統權限與使用說明</h3>
+    <p style="font-size: 0.85rem; line-height: 1.6; color: #475569;">
+      1. <strong>清單雙擊查看照片</strong>：在清單模式下，連續快速<strong>連點 2 下清單項目</strong>（手機請快速連按兩下），即可直接彈出大照片。<br>
+      2. <strong>即期提醒</strong>：有效期限距今 <strong>20 天以內</strong>者，標記橘色「即期 (剩 X 天)」；過期標記紅色「已過期」。<br>
+      3. <strong>一般使用者</strong>：登入後可點選「申請權限」，經管理者核准後即可具備拍照新增、修改與刪除功能。
     </p>
-    <div style="text-align: right; margin-top: 16px;">
+    <div style="text-align: right; margin-top: 14px;">
       <button class="btn btn-primary" onclick="document.getElementById('infoModal').classList.remove('active')">關閉</button>
     </div>
   </div>
@@ -349,7 +469,7 @@
 <!-- 編輯物品彈跳視窗 -->
 <div id="editModal" class="modal-overlay" onclick="closeEditModal(event)">
   <div class="modal-box" onclick="event.stopPropagation()">
-    <h3 style="margin-bottom: 12px;">✏️ 編輯物品內容</h3>
+    <h3 style="margin-bottom: 10px;">✏️ 編輯物品內容</h3>
     <form id="editForm" onsubmit="handleUpdate(event)">
       <input type="hidden" id="editItemId">
       <div class="form-group" style="margin-bottom: 8px;">
@@ -376,8 +496,8 @@
         <label>保存期限</label>
         <input type="date" id="editExpiryDate">
       </div>
-      <div class="form-group" style="margin-bottom: 14px;">
-        <label>重新拍照 / 更換照片 (若不更換請留空)</label>
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label>更換/重拍照片 (不更換請留空)</label>
         <input type="file" id="editFileInput" accept="image/*" capture="environment">
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -402,15 +522,18 @@
 
   let itemsData = [];
   let currentCategory = "全部";
+  let currentViewMode = localStorage.getItem("item_view_mode") || "grid"; // 'grid' | 'list'
   let currentUser = null;
+  let lastTapTime = 0; // 手機雙擊判定
 
   window.onload = function() {
     initGoogleAuth();
     restoreLoginSession();
+    applyViewModeUI();
     loadItems();
   };
 
-  // Google 登入 (GIS)
+  // Google 登入 (縮小版，確保手機單行不折行)
   function initGoogleAuth() {
     if (typeof google === 'undefined') return;
     google.accounts.id.initialize({
@@ -419,7 +542,7 @@
     });
     google.accounts.id.renderButton(
       document.getElementById("g_id_signin"),
-      { theme: "outline", size: "medium" }
+      { theme: "outline", size: "small", shape: "pill", text: "signin" }
     );
   }
 
@@ -486,8 +609,6 @@
     if (currentUser) {
       loginBtn.classList.add("hidden");
       userInfo.classList.remove("hidden");
-      document.getElementById("userName").textContent = currentUser.name || currentUser.email;
-
       userRoleBadge.textContent = currentUser.role;
       userRoleBadge.className = "user-badge " + currentUser.role.toLowerCase();
 
@@ -503,7 +624,7 @@
       userInfo.classList.add("hidden");
       uploadSection.classList.add("hidden");
     }
-    renderGallery();
+    renderItems();
   }
 
   async function applyAccess() {
@@ -529,7 +650,7 @@
         itemsData = result.data;
         buildCategoryTabs();
         updateCategoryDatalist();
-        renderGallery();
+        renderItems();
       }
     } catch (e) {
       console.error("載入失敗:", e);
@@ -553,12 +674,31 @@
   function filterCategory(cat) {
     currentCategory = cat;
     buildCategoryTabs();
-    renderGallery();
+    renderItems();
   }
 
-  // 渲染物品卡片 (含 20 天即期提醒)
-  function renderGallery() {
-    const container = document.getElementById("itemsGallery");
+  // 切換 網格 / 清單 模式
+  function switchView(mode) {
+    currentViewMode = mode;
+    localStorage.setItem("item_view_mode", mode);
+    applyViewModeUI();
+    renderItems();
+  }
+
+  function applyViewModeUI() {
+    document.getElementById("btnViewGrid").classList.toggle("active", currentViewMode === 'grid');
+    document.getElementById("btnViewList").classList.toggle("active", currentViewMode === 'list');
+    const container = document.getElementById("itemsContainer");
+    if (currentViewMode === 'grid') {
+      container.className = "gallery-grid";
+    } else {
+      container.className = "gallery-list";
+    }
+  }
+
+  // 渲染物品 (依目前檢視模式切換)
+  function renderItems() {
+    const container = document.getElementById("itemsContainer");
     const list = currentCategory === "全部" 
       ? itemsData 
       : itemsData.filter(i => i.category === currentCategory);
@@ -567,64 +707,119 @@
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    container.innerHTML = list.map(item => {
-      let statusTag = '';
-      if (item.expiryDate) {
-        const expDate = new Date(item.expiryDate);
-        expDate.setHours(0, 0, 0, 0);
-        const diffTime = expDate - today;
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (currentViewMode === 'grid') {
+      // 照片格狀模式
+      container.innerHTML = list.map(item => {
+        let statusTag = getExpiryBadge(item.expiryDate, today);
+        const imgHtml = item.url 
+          ? `<img class="item-thumb" src="${item.url}" alt="${item.name}" onclick="openImgModal('${item.url.replace('&sz=w800', '&sz=w1600')}')">`
+          : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:0.8rem;">無照片</div>`;
 
-        if (diffDays < 0) {
-          statusTag = '<span class="status-tag status-expired">已過期</span>';
-        } else if (diffDays <= 20) {
-          // 20 天以內提醒
-          statusTag = `<span class="status-tag status-warning">即期 (剩 ${diffDays} 天)</span>`;
-        }
-      }
-
-      const imgHtml = item.url 
-        ? `<img class="item-thumb" src="${item.url}" alt="${item.name}" onclick="openImgModal('${item.url.replace('&sz=w800', '&sz=w1600')}')">`
-        : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:0.85rem;">無照片</div>`;
-
-      // 編輯與刪除按鈕
-      const actionBtns = canManage ? `
-        <div style="display:flex; gap:4px;">
-          <button class="btn btn-edit" style="padding:2px 8px; font-size:0.75rem;" onclick='openEditModal(${JSON.stringify(item)})'>編輯</button>
-          <button class="btn btn-danger" style="padding:2px 8px; font-size:0.75rem;" onclick="deleteItem('${item.id}')">刪除</button>
-        </div>
-      ` : ``;
-
-      return `
-        <div class="item-card">
-          <div class="item-thumb-wrap">
-            ${imgHtml}
-            ${statusTag}
+        const actionBtns = canManage ? `
+          <div style="display:flex; gap:4px;">
+            <button class="btn btn-edit" style="padding:2px 6px; font-size:0.7rem;" onclick='openEditModal(${JSON.stringify(item)})'>編輯</button>
+            <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="deleteItem('${item.id}')">刪除</button>
           </div>
-          <div class="item-body">
-            <div class="item-title">${item.name}</div>
-            <div class="item-detail"><strong>分類：</strong>${item.category || "未分類"}</div>
-            <div class="item-detail"><strong>數量：</strong>${item.quantity || "1"}</div>
-            <div class="item-detail"><strong>存放位置：</strong>${item.location || "未設定"}</div>
-            <div class="item-detail"><strong>保存期限：</strong>${item.expiryDate || "無"}</div>
-            <div class="item-footer">
-              <span style="font-size:0.7rem; color:#94a3b8;">${item.purchaseDate ? '買於: ' + item.purchaseDate : ''}</span>
+        ` : ``;
+
+        return `
+          <div class="item-card">
+            <div class="item-thumb-wrap">
+              ${imgHtml}
+              ${statusTag}
+            </div>
+            <div class="item-body">
+              <div class="item-title">${item.name}</div>
+              <div class="item-detail"><strong>分類：</strong>${item.category || "未分類"}</div>
+              <div class="item-detail"><strong>數量：</strong>${item.quantity || "1"}</div>
+              <div class="item-detail"><strong>存放位置：</strong>${item.location || "未設定"}</div>
+              <div class="item-detail"><strong>保存期限：</strong>${item.expiryDate || "無"}</div>
+              <div class="item-footer">
+                <span style="font-size:0.7rem; color:#94a3b8;">${item.purchaseDate ? '買於:' + item.purchaseDate : ''}</span>
+                ${actionBtns}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      // 清單模式 (支援連按兩下/雙擊顯示照片)
+      container.innerHTML = list.map(item => {
+        let statusTag = getExpiryBadge(item.expiryDate, today);
+        const bigUrl = item.url ? item.url.replace('&sz=w800', '&sz=w1600') : '';
+
+        const actionBtns = canManage ? `
+          <button class="btn btn-edit" style="padding:2px 6px; font-size:0.7rem;" onclick='event.stopPropagation(); openEditModal(${JSON.stringify(item)})'>編輯</button>
+          <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="event.stopPropagation(); deleteItem('${item.id}')">刪除</button>
+        ` : ``;
+
+        return `
+          <div class="list-item" 
+               ondblclick="handleItemDblClick('${bigUrl}')"
+               onclick="handleMobileTap('${bigUrl}')">
+            <div class="list-left">
+              ${item.url 
+                ? `<img class="list-thumb" src="${item.url}" alt="${item.name}">` 
+                : `<div class="list-thumb" style="display:flex;align-items:center;justify-content:center;font-size:0.65rem;color:#94a3b8;">無圖</div>`}
+              <div class="list-info">
+                <div class="list-title">
+                  ${item.name}
+                  ${statusTag}
+                </div>
+                <div class="list-desc">
+                  位置: ${item.location || "未設定"} | 數量: ${item.quantity || "1"} | 期限: ${item.expiryDate || "無"}
+                </div>
+              </div>
+            </div>
+            <div class="list-right">
               ${actionBtns}
             </div>
           </div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
   }
 
-  // 新增物品
+  // 計算並取得即期標籤
+  function getExpiryBadge(expiryDate, today) {
+    if (!expiryDate) return '';
+    const expDate = new Date(expiryDate);
+    expDate.setHours(0, 0, 0, 0);
+    const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) {
+      return '<span class="status-tag status-expired">已過期</span>';
+    } else if (diffDays <= 20) {
+      return `<span class="status-tag status-warning">即期 (剩 ${diffDays} 天)</span>`;
+    }
+    return '';
+  }
+
+  // 清單模式：桌面版雙擊
+  function handleItemDblClick(imgUrl) {
+    if (imgUrl) openImgModal(imgUrl);
+    else alert("該物品尚未上傳照片");
+  }
+
+  // 清單模式：手機觸控雙擊判斷
+  function handleMobileTap(imgUrl) {
+    const now = new Date().getTime();
+    const timeSince = now - lastTapTime;
+    if (timeSince < 300 && timeSince > 0) {
+      // 300ms 內連續兩次點擊判定為雙擊
+      handleItemDblClick(imgUrl);
+    }
+    lastTapTime = now;
+  }
+
+  // 新增上傳
   async function handleUpload(e) {
     e.preventDefault();
     if (!currentUser) return alert("請先登入");
 
     const btn = document.getElementById("btnSubmit");
     btn.disabled = true;
-    btn.textContent = "上傳處理中...";
+    btn.textContent = "上傳中...";
 
     try {
       const fileInput = document.getElementById("fileInput");
@@ -662,14 +857,14 @@
         alert("失敗：" + ret.message);
       }
     } catch (err) {
-      alert("上傳出錯：" + err.toString());
+      alert("出錯：" + err.toString());
     } finally {
       btn.disabled = false;
       btn.textContent = "儲存並上傳";
     }
   }
 
-  // 開啟編輯 Modal
+  // 編輯視窗
   function openEditModal(item) {
     document.getElementById("editItemId").value = item.id;
     document.getElementById("editName").value = item.name || "";
@@ -687,7 +882,6 @@
     if (e.target.id === "editModal") document.getElementById("editModal").classList.remove("active");
   }
 
-  // 儲存修改內容
   async function handleUpdate(e) {
     e.preventDefault();
     if (!currentUser) return alert("請先登入");
@@ -740,7 +934,6 @@
     }
   }
 
-  // 刪除物品
   async function deleteItem(id) {
     if (!confirm("確定要刪除此物品與照片嗎？")) return;
     try {
@@ -769,11 +962,9 @@
     });
   }
 
-  // 說明彈窗控制
   function openInfoModal() { document.getElementById("infoModal").classList.add("active"); }
   function closeInfoModal(e) { if (e.target.id === "infoModal") document.getElementById("infoModal").classList.remove("active"); }
 
-  // 圖片放大
   function openImgModal(url) {
     document.getElementById("modalImg").src = url;
     document.getElementById("imageModal").classList.add("active");
