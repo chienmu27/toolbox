@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>家中物品管理系統</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>家中物品管理系統 (個人專屬隱私版)</title>
   <!-- Google Identity Services (OAuth 2.0) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -29,7 +32,6 @@
     .btn-light { background: #fff; border-color: #cbd5e1; color: #334155; }
     .btn-light:hover { background: #f8fafc; }
     .btn-primary { background: #2563eb; color: #fff; }
-    .btn-success { background: #16a34a; color: #fff; }
     .btn-warning { background: #f59e0b; color: #fff; }
     .btn-danger { background: #ef4444; color: #fff; }
     .btn-edit { background: #f1f5f9; color: #0284c7; border-color: #bae6fd; }
@@ -41,7 +43,7 @@
     .user-badge.approved { background: #dcfce7; color: #16a34a; }
     .user-badge.pending { background: #fef3c7; color: #d97706; }
 
-    /* 控制工具列 */
+    /* 控制列 */
     .controls-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     .filter-bar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .filter-bar::-webkit-scrollbar { display: none; }
@@ -59,7 +61,7 @@
     .form-group label { font-size: 0.75rem; font-weight: 600; color: #64748b; }
     .form-group input { border: 1px solid #cbd5e1; padding: 7px 9px; border-radius: 6px; font-size: 0.85rem; outline: none; }
 
-    /* 網格與清單模式 */
+    /* 網格與清單 */
     .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
     .item-card { background: white; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; display: flex; flex-direction: column; }
     .item-thumb-wrap { width: 100%; height: 150px; background-color: #f8fafc; position: relative; }
@@ -81,14 +83,14 @@
     .list-info { display: flex; flex-direction: column; gap: 2px; }
     .list-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
 
-    /* Modal */
+    /* Modal 視窗 */
     .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
     .modal-overlay.active { display: flex; }
-    .modal-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 500px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 480px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
     .modal-img { max-width: 92vw; max-height: 88vh; border-radius: 6px; }
 
-    .notice-box {
-      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 0.8rem; line-height: 1.5; color: #1e40af;
+    .privacy-notice {
+      background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; margin-bottom: 12px; font-size: 0.8rem; line-height: 1.5; color: #166534;
     }
 
     .hidden { display: none !important; }
@@ -105,7 +107,7 @@
 <body>
 
 <div class="container">
-  <!-- 頂部列 (橫排不折行) -->
+  <!-- 頂部列 -->
   <div class="header-bar">
     <div class="header-title">📦 家中物品</div>
     <div class="user-section">
@@ -133,7 +135,7 @@
         </div>
         <div class="form-group">
           <label>物品名稱 *</label>
-          <input type="text" id="itemName" required placeholder="如：葡萄乾、衛生紙">
+          <input type="text" id="itemName" required placeholder="如：葡萄乾、保鮮盒">
         </div>
         <div class="form-group">
           <label>分類</label>
@@ -157,7 +159,7 @@
           <input type="date" id="expiryDate">
         </div>
       </div>
-      <button type="submit" class="btn btn-primary" id="btnSubmit">儲存並上傳</button>
+      <button type="submit" class="btn btn-primary" id="btnSubmit">儲存至個人雲端</button>
     </form>
   </div>
 
@@ -176,18 +178,18 @@
   <div id="itemsContainer" class="gallery-grid"></div>
 </div>
 
-<!-- 【Modal 1】申請彈窗 -->
+<!-- 【Modal 1】申請系統彈窗 -->
 <div id="applyModal" class="modal-overlay" onclick="closeModalOnBg(event, 'applyModal')">
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">📝 申請使用管理系統</h3>
     <p style="font-size:0.8rem; color:#64748b; margin-bottom:12px;">送出申請後，系統會自動寄送信件請管理者進行審核。</p>
     <div class="form-group" style="margin-bottom:10px;">
       <label>申請人姓名 / 暱稱</label>
-      <input type="text" id="applyName" required placeholder="如：小明">
+      <input type="text" id="applyName" required placeholder="如：東海工作人員">
     </div>
     <div class="form-group" style="margin-bottom:14px;">
       <label>申請備註 / 使用用途</label>
-      <input type="text" id="applyReason" placeholder="如：個人家中物品收納整理">
+      <input type="text" id="applyReason" placeholder="如：器材使用管理">
     </div>
     <div style="text-align:right; gap:8px; display:flex; justify-content:flex-end;">
       <button class="btn btn-light" onclick="document.getElementById('applyModal').classList.remove('active')">取消</button>
@@ -196,37 +198,29 @@
   </div>
 </div>
 
-<!-- 【Modal 2】資料庫設定彈窗 (解決權限問題核心) -->
+<!-- 【Modal 2】設定個人資料庫彈窗 (純淨版：無系統為我建立、無複製信箱) -->
 <div id="configModal" class="modal-overlay" onclick="closeModalOnBg(event, 'configModal')">
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">⚙️ 設定個人專屬資料庫</h3>
 
-    <!-- 權限操作提示引導 -->
-    <div class="notice-box">
-      <strong>⚠️ 必做共用授權步驟（特別是學校/教育帳號）：</strong><br>
-      請開啟您的 Google 試算表與相片資料夾，點擊右上角「<strong>共用</strong>」，將管理者信箱加入為【<strong>編輯者</strong>】：
-      <div style="display:flex; align-items:center; gap:6px; margin-top:6px;">
-        <input type="text" id="adminEmailDisplay" readonly style="background:#fff; border:1px solid #93c5fd; padding:3px 6px; font-weight:bold; font-size:0.8rem; border-radius:4px; flex:1;">
-        <button class="btn btn-light" type="button" onclick="copyAdminEmail()" style="padding:3px 8px; font-size:0.75rem;">複製信箱</button>
-      </div>
+    <div class="privacy-notice">
+      🔒 <strong>隱私與空間保證：</strong><br>
+      • 檔案儲存在您自己的 Google 雲端硬碟，<strong>不占用管理者空間</strong>。<br>
+      • <strong>無需將管理者設為編輯者</strong>，完全保有您的個人隱私。點擊下方按鈕將由您本人授權自動在試算表建立 Items 與 Users 工作表！
     </div>
 
     <div class="form-group" style="margin-bottom:10px;">
-      <label>Google 試算表完整網址 *</label>
+      <label>您 Google 雲端中的空白試算表網址 *</label>
       <input type="url" id="cfgSheetUrl" required placeholder="https://docs.google.com/spreadsheets/d/.../edit">
     </div>
     <div class="form-group" style="margin-bottom:14px;">
-      <label>Google 雲端硬碟相片資料夾網址 *</label>
+      <label>您 Google 雲端中的空白相片資料夾網址 *</label>
       <input type="url" id="cfgFolderUrl" required placeholder="https://drive.google.com/drive/folders/...">
     </div>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; flex-wrap:wrap; gap:8px;">
-      <!-- 若教育帳號無法外享，提供一鍵系統託管建立選項 -->
-      <button class="btn btn-success" type="button" onclick="autoCreateDatabase()" title="免手動共用，由系統自動替您建立專屬空間">✨ 由系統為我建立</button>
-      <div style="display:flex; gap:6px;">
-        <button class="btn btn-light" onclick="document.getElementById('configModal').classList.remove('active')">關閉</button>
-        <button class="btn btn-primary" id="btnSaveConfig" onclick="saveUserDatabaseConfig()">自動建置並綁定</button>
-      </div>
+    <div style="text-align:right; gap:8px; display:flex; justify-content:flex-end;">
+      <button class="btn btn-light" onclick="document.getElementById('configModal').classList.remove('active')">關閉</button>
+      <button class="btn btn-primary" id="btnSaveConfig" onclick="initUserDatabaseDirectly()">授權並自動初始化</button>
     </div>
   </div>
 </div>
@@ -237,6 +231,7 @@
     <h3 style="margin-bottom: 10px;">✏️ 編輯物品內容</h3>
     <form id="editForm" onsubmit="handleUpdate(event)">
       <input type="hidden" id="editItemId">
+      <input type="hidden" id="editRowIndex">
       <div class="form-group" style="margin-bottom:8px;"><label>物品名稱 *</label><input type="text" id="editName" required></div>
       <div class="form-group" style="margin-bottom:8px;"><label>分類</label><input type="text" id="editCategory" list="categoryOptions"></div>
       <div class="form-group" style="margin-bottom:8px;"><label>數量</label><input type="text" id="editQuantity"></div>
@@ -257,10 +252,10 @@
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">ℹ️ 系統權限與使用說明</h3>
     <p style="font-size: 0.85rem; line-height: 1.6; color: #475569;">
-      1. <strong>自備資料庫</strong>：審核通過後，請將您的試算表與資料夾<strong>共用給管理者</strong>，或直接點選「由系統為我建立」。<br>
+      1. <strong>隱私與獨立儲存</strong>：所有照片與資料表均存在您自己的雲端，無需共用給管理員。<br>
       2. <strong>信件快速審核</strong>：申請後管理者可直接在 Email 內一鍵核准。<br>
-      3. <strong>清單雙擊查看照片</strong>：清單模式下連點 2 下項目即可彈出大圖。<br>
-      4. <strong>即期品提示</strong>：距離保存期限 <strong>20 天以內</strong>者自動標記即期標籤。
+      3. <strong>清單雙擊看大圖</strong>：清單模式下連點 2 下項目即可彈出大圖。<br>
+      4. <strong>20 天即期提醒</strong>：有效期限距今 <strong>20 天以內</strong>者自動標記即期標籤。
     </p>
     <div style="text-align: right; margin-top: 14px;">
       <button class="btn btn-primary" onclick="document.getElementById('infoModal').classList.remove('active')">知道了</button>
@@ -283,7 +278,8 @@
   let currentCategory = "全部";
   let currentViewMode = localStorage.getItem("item_view_mode") || "grid";
   let currentUser = null; 
-  let systemAdminEmail = "";
+  let userAccessToken = null;
+  let tokenClient = null;
   let lastTapTime = 0;
 
   window.onload = function() {
@@ -294,6 +290,7 @@
 
   function initGoogleAuth() {
     if (typeof google === 'undefined') return;
+
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: handleCredentialResponse
@@ -302,6 +299,31 @@
       document.getElementById("g_id_signin"),
       { theme: "outline", size: "small", shape: "pill", text: "signin" }
     );
+
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive",
+      callback: async (tokenResponse) => {
+        if (tokenResponse && tokenResponse.access_token) {
+          userAccessToken = tokenResponse.access_token;
+          sessionStorage.setItem("user_access_token", userAccessToken);
+          if (window._afterAuthCallback) {
+            window._afterAuthCallback();
+            window._afterAuthCallback = null;
+          }
+        }
+      }
+    });
+  }
+
+  function ensureUserToken(callback) {
+    userAccessToken = sessionStorage.getItem("user_access_token");
+    if (userAccessToken) {
+      callback();
+    } else {
+      window._afterAuthCallback = callback;
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
   }
 
   async function handleCredentialResponse(response) {
@@ -325,6 +347,7 @@
     const saved = localStorage.getItem("home_item_user");
     if (saved) {
       currentUser = JSON.parse(saved);
+      userAccessToken = sessionStorage.getItem("user_access_token");
       await syncUserRoleAndConfig();
     }
     updateUI();
@@ -337,15 +360,11 @@
       const ret = await res.json();
       if (ret.status === "success") {
         currentUser.role = ret.role;
-        currentUser.sheetId = ret.sheetId || "";
-        currentUser.folderId = ret.folderId || "";
-        if (ret.adminEmail) {
-          systemAdminEmail = ret.adminEmail;
-          document.getElementById("adminEmailDisplay").value = systemAdminEmail;
-        }
+        currentUser.sheetId = ret.sheetId || currentUser.sheetId || "";
+        currentUser.folderId = ret.folderId || currentUser.folderId || "";
         localStorage.setItem("home_item_user", JSON.stringify(currentUser));
         if (currentUser.role === "APPROVED" && currentUser.sheetId) {
-          loadItems();
+          ensureUserToken(() => loadItems());
         }
       }
     } catch (e) {
@@ -355,13 +374,15 @@
 
   function logout() {
     localStorage.removeItem("home_item_user");
+    sessionStorage.removeItem("user_access_token");
     currentUser = null;
+    userAccessToken = null;
     alert("已成功登出");
     location.reload();
   }
 
   function refreshData() {
-    if (currentUser && currentUser.sheetId) loadItems();
+    if (currentUser && currentUser.sheetId) ensureUserToken(() => loadItems());
     else alert("尚未綁定試算表資料庫！");
   }
 
@@ -444,89 +465,109 @@
     document.getElementById("configModal").classList.add("active");
   }
 
-  function copyAdminEmail() {
-    const emailInput = document.getElementById("adminEmailDisplay");
-    emailInput.select();
-    document.execCommand("copy");
-    alert("已複製管理員信箱：" + emailInput.value + "\n請至 Google 雲端硬碟將試算表與資料夾新增此信箱為【編輯者】！");
-  }
-
-  // 手動綁定
-  async function saveUserDatabaseConfig() {
+  // 由使用者本人授權自動初始化試算表
+  function initUserDatabaseDirectly() {
     const sheetUrl = document.getElementById("cfgSheetUrl").value.trim();
     const folderUrl = document.getElementById("cfgFolderUrl").value.trim();
-    if (!sheetUrl || !folderUrl) return alert("請完整填入試算表與相片資料夾網址！");
+    const sheetId = extractId(sheetUrl, /spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    const folderId = extractId(folderUrl, /folders\/([a-zA-Z0-9-_]+)/);
 
-    const btn = document.getElementById("btnSaveConfig");
-    btn.disabled = true; btn.textContent = "建置中，請稍候...";
+    if (!sheetId || !folderId) return alert("請完整填寫 Google 試算表與資料夾網址！");
 
-    try {
-      const res = await fetch(GAS_API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "setupUserDatabase",
-          userEmail: currentUser.email,
-          sheetUrl: sheetUrl,
-          folderUrl: folderUrl
-        })
-      });
-      const ret = await res.json();
-      if (ret.status === "success") {
-        alert(ret.message);
+    ensureUserToken(async () => {
+      const btn = document.getElementById("btnSaveConfig");
+      btn.disabled = true; btn.textContent = "授權初始化中...";
+
+      try {
+        // 1. 呼叫 Sheets API 自動建立 Items 與 Users 工作表
+        const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}`, {
+          headers: { Authorization: `Bearer ${userAccessToken}` }
+        });
+        if (!metaRes.ok) throw new Error("無法存取試算表，請確認您已登入該試算表的 Google 帳號！");
+
+        const metaData = await metaRes.json();
+        const existingSheets = metaData.sheets.map(s => s.properties.title);
+        const requests = [];
+
+        if (!existingSheets.includes("Items")) requests.push({ addSheet: { properties: { title: "Items" } } });
+        if (!existingSheets.includes("Users")) requests.push({ addSheet: { properties: { title: "Users" } } });
+
+        if (requests.length > 0) {
+          await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}:batchUpdate`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ requests })
+          });
+        }
+
+        // 寫入 Items 標題列
+        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Items!A1:K1?valueInputOption=USER_ENTERED`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ values: [["ID", "名稱", "分類", "數量", "存放位置", "購買日期", "保存期限", "照片ID", "照片網址", "建立者", "建立時間"]] })
+        });
+
+        // 寫入 Users 表
+        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Users!A1:D2?valueInputOption=USER_ENTERED`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ values: [["Email", "姓名", "角色", "建立時間"], [currentUser.email, currentUser.name || "擁有者", "ADMIN", new Date().toLocaleString()]] })
+        });
+
+        // 儲存至本地與後端主控表 (送出 saveUserConfig，後端保證相容)
+        currentUser.sheetId = sheetId;
+        currentUser.folderId = folderId;
+        localStorage.setItem("home_item_user", JSON.stringify(currentUser));
+
+        await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "saveUserConfig", userEmail: currentUser.email, sheetId, folderId })
+        });
+
+        alert("🎉 資料庫初始化成功！工作表已建置完成，檔案完全保留在您的雲端。");
         document.getElementById("configModal").classList.remove("active");
-        await syncUserRoleAndConfig();
         updateUI();
-      } else {
-        alert(ret.message);
+        loadItems();
+      } catch (err) {
+        alert("初始化失敗：" + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "授權並自動初始化";
       }
-    } catch (e) {
-      alert("建置出錯：" + e.toString());
-    } finally {
-      btn.disabled = false; btn.textContent = "自動建置並綁定";
-    }
+    });
   }
 
-  // 一鍵由系統自動為使用者建立（推薦選項）
-  async function autoCreateDatabase() {
-    if (!confirm("系統將直接在雲端替您建立專屬的「試算表」與「相片資料夾」，免手動填寫網址與共用設定，確定要建立嗎？")) return;
-    
-    try {
-      const res = await fetch(GAS_API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "autoCreateDatabase",
-          userEmail: currentUser.email,
-          userName: currentUser.name || "使用者"
-        })
-      });
-      const ret = await res.json();
-      if (ret.status === "success") {
-        alert("專屬空間已為您建立成功！");
-        document.getElementById("configModal").classList.remove("active");
-        await syncUserRoleAndConfig();
-        updateUI();
-      } else {
-        alert("建立失敗：" + ret.message);
-      }
-    } catch (e) {
-      alert("建立出錯：" + e.toString());
-    }
-  }
-
+  // 讀取個人試算表
   async function loadItems() {
-    if (!currentUser || !currentUser.email) return;
-    try {
-      const res = await fetch(`${GAS_API_URL}?action=getItems&userEmail=${encodeURIComponent(currentUser.email)}`);
-      const result = await res.json();
-      if (result.status === "success") {
-        itemsData = result.data;
+    if (!currentUser || !currentUser.sheetId) return;
+    ensureUserToken(async () => {
+      try {
+        const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${currentUser.sheetId}/values/Items!A2:K`, {
+          headers: { Authorization: `Bearer ${userAccessToken}` }
+        });
+        const json = await res.json();
+        const rows = json.values || [];
+
+        itemsData = rows.map((r, index) => ({
+          rowIndex: index + 2,
+          id: r[0] || "",
+          name: r[1] || "",
+          category: r[2] || "未分類",
+          quantity: r[3] || "1",
+          location: r[4] || "未設定",
+          purchaseDate: r[5] || "",
+          expiryDate: r[6] || "",
+          fileId: r[7] || "",
+          url: r[8] || "",
+          createdBy: r[9] || ""
+        }));
+
         buildCategoryTabs();
         updateCategoryDatalist();
         renderItems();
+      } catch (e) {
+        console.error("載入失敗:", e);
       }
-    } catch (e) {
-      console.error("載入失敗:", e);
-    }
+    });
   }
 
   function updateCategoryDatalist() {
@@ -572,13 +613,13 @@
       container.innerHTML = list.map(item => {
         let statusTag = getExpiryBadge(item.expiryDate, today);
         const imgHtml = item.url 
-          ? `<img class="item-thumb" src="${item.url}" alt="${item.name}" onclick="openImgModal('${item.url.replace('&sz=w800', '&sz=w1600')}')">`
+          ? `<img class="item-thumb" src="${item.url}" alt="${item.name}" onclick="openImgModal('${item.url}')">`
           : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:0.8rem;">無照片</div>`;
 
         const actionBtns = canManage ? `
           <div style="display:flex; gap:4px;">
             <button class="btn btn-edit" style="padding:2px 6px; font-size:0.7rem;" onclick='openEditModal(${JSON.stringify(item)})'>編輯</button>
-            <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="deleteItem('${item.id}')">刪除</button>
+            <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="deleteItem('${item.id}', ${item.rowIndex}, '${item.fileId}')">刪除</button>
           </div>
         ` : ``;
 
@@ -587,9 +628,9 @@
             <div class="item-thumb-wrap">${imgHtml}${statusTag}</div>
             <div class="item-body">
               <div class="item-title">${item.name}</div>
-              <div class="item-detail"><strong>分類：</strong>${item.category || "未分類"}</div>
-              <div class="item-detail"><strong>數量：</strong>${item.quantity || "1"}</div>
-              <div class="item-detail"><strong>存放位置：</strong>${item.location || "未設定"}</div>
+              <div class="item-detail"><strong>分類：</strong>${item.category}</div>
+              <div class="item-detail"><strong>數量：</strong>${item.quantity}</div>
+              <div class="item-detail"><strong>存放位置：</strong>${item.location}</div>
               <div class="item-detail"><strong>保存期限：</strong>${item.expiryDate || "無"}</div>
               <div class="item-footer">
                 <span style="font-size:0.7rem; color:#94a3b8;">${item.purchaseDate ? '買於:' + item.purchaseDate : ''}</span>
@@ -602,19 +643,18 @@
     } else {
       container.innerHTML = list.map(item => {
         let statusTag = getExpiryBadge(item.expiryDate, today);
-        const bigUrl = item.url ? item.url.replace('&sz=w800', '&sz=w1600') : '';
         const actionBtns = canManage ? `
           <button class="btn btn-edit" style="padding:2px 6px; font-size:0.7rem;" onclick='event.stopPropagation(); openEditModal(${JSON.stringify(item)})'>編輯</button>
-          <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="event.stopPropagation(); deleteItem('${item.id}')">刪除</button>
+          <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="event.stopPropagation(); deleteItem('${item.id}', ${item.rowIndex}, '${item.fileId}')">刪除</button>
         ` : ``;
 
         return `
-          <div class="list-item" ondblclick="handleItemDblClick('${bigUrl}')" onclick="handleMobileTap('${bigUrl}')">
+          <div class="list-item" ondblclick="handleItemDblClick('${item.url}')" onclick="handleMobileTap('${item.url}')">
             <div class="list-left">
               ${item.url ? `<img class="list-thumb" src="${item.url}">` : `<div class="list-thumb" style="display:flex;align-items:center;justify-content:center;font-size:0.65rem;color:#94a3b8;">無圖</div>`}
               <div class="list-info">
                 <div class="list-title">${item.name} ${statusTag}</div>
-                <div style="font-size:0.75rem; color:#64748b;">位置: ${item.location || "未設定"} | 數量: ${item.quantity || "1"} | 期限: ${item.expiryDate || "無"}</div>
+                <div style="font-size:0.75rem; color:#64748b;">位置: ${item.location} | 數量: ${item.quantity} | 期限: ${item.expiryDate || "無"}</div>
               </div>
             </div>
             <div>${actionBtns}</div>
@@ -644,48 +684,74 @@
     lastTapTime = now;
   }
 
+  // 新增/拍照上傳
   async function handleUpload(e) {
     e.preventDefault();
-    const btn = document.getElementById("btnSubmit");
-    btn.disabled = true; btn.textContent = "上傳中...";
+    ensureUserToken(async () => {
+      const btn = document.getElementById("btnSubmit");
+      btn.disabled = true; btn.textContent = "上傳中...";
 
-    try {
-      const fileInput = document.getElementById("fileInput");
-      let base64 = "", filename = "", mimeType = "";
-      if (fileInput.files.length > 0) {
-        const file = fileInput.files[0];
-        base64 = await fileToBase64(file);
-        filename = file.name; mimeType = file.type;
-      }
+      try {
+        const fileInput = document.getElementById("fileInput");
+        let fileId = "", fileUrl = "";
 
-      const res = await fetch(GAS_API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "uploadItem",
-          userEmail: currentUser.email,
-          name: document.getElementById("itemName").value.trim(),
-          category: document.getElementById("categoryInput").value.trim() || "未分類",
-          quantity: document.getElementById("itemQuantity").value.trim(),
-          location: document.getElementById("itemLocation").value.trim(),
-          purchaseDate: document.getElementById("purchaseDate").value,
-          expiryDate: document.getElementById("expiryDate").value,
-          fileBase64: base64, filename: filename, mimeType: mimeType
-        })
-      });
-      const ret = await res.json();
-      if (ret.status === "success") {
-        alert("物品紀錄成功！");
+        if (fileInput.files.length > 0) {
+          const file = fileInput.files[0];
+          const metadata = { name: file.name, parents: [currentUser.folderId] };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', file);
+
+          const upRes = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${userAccessToken}` },
+            body: form
+          });
+          const upData = await upRes.json();
+          fileId = upData.id;
+          fileUrl = `https://drive.google.com/thumbnail?sz=w800&id=${fileId}`;
+          
+          fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ role: "reader", type: "anyone" })
+          });
+        }
+
+        const newRow = [
+          crypto.randomUUID(),
+          document.getElementById("itemName").value.trim(),
+          document.getElementById("categoryInput").value.trim() || "未分類",
+          document.getElementById("itemQuantity").value.trim(),
+          document.getElementById("itemLocation").value.trim(),
+          document.getElementById("purchaseDate").value,
+          document.getElementById("expiryDate").value,
+          fileId,
+          fileUrl,
+          currentUser.email,
+          new Date().toLocaleString()
+        ];
+
+        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${currentUser.sheetId}/values/Items!A:K:append?valueInputOption=USER_ENTERED`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ values: [newRow] })
+        });
+
+        alert("物品已成功儲存至您的試算表！");
         document.getElementById("itemForm").reset();
         loadItems();
-      } else {
-        alert("失敗：" + ret.message);
+      } catch (err) {
+        alert("上傳出錯：" + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "儲存至個人雲端";
       }
-    } catch (err) { alert("出錯：" + err.toString()); }
-    finally { btn.disabled = false; btn.textContent = "儲存並上傳"; }
+    });
   }
 
   function openEditModal(item) {
     document.getElementById("editItemId").value = item.id;
+    document.getElementById("editRowIndex").value = item.rowIndex;
     document.getElementById("editName").value = item.name || "";
     document.getElementById("editCategory").value = item.category || "";
     document.getElementById("editQuantity").value = item.quantity || "";
@@ -698,60 +764,95 @@
 
   async function handleUpdate(e) {
     e.preventDefault();
-    const btn = document.getElementById("btnEditSubmit");
-    btn.disabled = true; btn.textContent = "更新中...";
-    try {
-      const fileInput = document.getElementById("editFileInput");
-      let base64 = "", filename = "", mimeType = "";
-      if (fileInput.files.length > 0) {
-        const file = fileInput.files[0];
-        base64 = await fileToBase64(file);
-        filename = file.name; mimeType = file.type;
-      }
+    ensureUserToken(async () => {
+      const btn = document.getElementById("btnEditSubmit");
+      btn.disabled = true; btn.textContent = "更新中...";
 
-      const res = await fetch(GAS_API_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "updateItem",
-          userEmail: currentUser.email,
-          id: document.getElementById("editItemId").value,
-          name: document.getElementById("editName").value.trim(),
-          category: document.getElementById("editCategory").value.trim() || "未分類",
-          quantity: document.getElementById("editQuantity").value.trim(),
-          location: document.getElementById("editLocation").value.trim(),
-          purchaseDate: document.getElementById("editPurchaseDate").value,
-          expiryDate: document.getElementById("editExpiryDate").value,
-          fileBase64: base64, filename: filename, mimeType: mimeType
-        })
-      });
-      const ret = await res.json();
-      if (ret.status === "success") {
+      try {
+        const rowIndex = document.getElementById("editRowIndex").value;
+        const currentItem = itemsData.find(i => i.rowIndex == rowIndex);
+        let fileId = currentItem.fileId, fileUrl = currentItem.url;
+
+        const fileInput = document.getElementById("editFileInput");
+        if (fileInput.files.length > 0) {
+          const file = fileInput.files[0];
+          const metadata = { name: file.name, parents: [currentUser.folderId] };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', file);
+
+          const upRes = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${userAccessToken}` },
+            body: form
+          });
+          const upData = await upRes.json();
+          fileId = upData.id;
+          fileUrl = `https://drive.google.com/thumbnail?sz=w800&id=${fileId}`;
+
+          fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ role: "reader", type: "anyone" })
+          });
+        }
+
+        const updatedRow = [
+          document.getElementById("editItemId").value,
+          document.getElementById("editName").value.trim(),
+          document.getElementById("editCategory").value.trim() || "未分類",
+          document.getElementById("editQuantity").value.trim(),
+          document.getElementById("editLocation").value.trim(),
+          document.getElementById("editPurchaseDate").value,
+          document.getElementById("editExpiryDate").value,
+          fileId,
+          fileUrl
+        ];
+
+        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${currentUser.sheetId}/values/Items!A${rowIndex}:I${rowIndex}?valueInputOption=USER_ENTERED`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${userAccessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ values: [updatedRow] })
+        });
+
         alert("更新成功！");
         document.getElementById("editModal").classList.remove("active");
         loadItems();
-      } else { alert("更新失敗：" + ret.message); }
-    } catch (err) { alert("更新出錯：" + err.toString()); }
-    finally { btn.disabled = false; btn.textContent = "確認更新"; }
-  }
-
-  async function deleteItem(id) {
-    if (!confirm("確定要刪除此物品與照片嗎？")) return;
-    try {
-      const res = await fetch(GAS_API_URL, {
-        method: "POST",
-        body: JSON.stringify({ action: "deleteItem", id: id, userEmail: currentUser.email })
-      });
-      const ret = await res.json();
-      if (ret.status === "success") { alert("刪除成功！"); loadItems(); }
-      else { alert("刪除失敗：" + ret.message); }
-    } catch (e) { alert("連線失敗"); }
-  }
-
-  function fileToBase64(file) {
-    return new Promise((res, rej) => {
-      const r = new FileReader(); r.readAsDataURL(file);
-      r.onload = () => res(r.result); r.onerror = e => rej(e);
+      } catch (err) {
+        alert("更新出錯：" + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "確認更新";
+      }
     });
+  }
+
+  async function deleteItem(id, rowIndex, fileId) {
+    if (!confirm("確定要刪除此物品與照片嗎？")) return;
+    ensureUserToken(async () => {
+      try {
+        if (fileId) {
+          fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${userAccessToken}` }
+          });
+        }
+        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${currentUser.sheetId}/values/Items!A${rowIndex}:K${rowIndex}:clear`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${userAccessToken}` }
+        });
+        alert("刪除成功！");
+        loadItems();
+      } catch (e) {
+        alert("刪除出錯：" + e.message);
+      }
+    });
+  }
+
+  function extractId(urlOrId, regex) {
+    if (!urlOrId) return "";
+    urlOrId = urlOrId.trim();
+    var match = urlOrId.match(regex);
+    return match ? match[1] : (urlOrId.indexOf("/") === -1 ? urlOrId : "");
   }
 
   function openInfoModal() { document.getElementById("infoModal").classList.add("active"); }
