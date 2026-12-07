@@ -61,7 +61,7 @@
     .form-group label { font-size: 0.75rem; font-weight: 600; color: #64748b; }
     .form-group input { border: 1px solid #cbd5e1; padding: 7px 9px; border-radius: 6px; font-size: 0.85rem; outline: none; }
 
-    /* 網格與清單 */
+    /* 網格與清單模式 */
     .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
     .item-card { background: white; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; display: flex; flex-direction: column; }
     .item-thumb-wrap { width: 100%; height: 150px; background-color: #f8fafc; position: relative; }
@@ -124,7 +124,7 @@
     </div>
   </div>
 
-  <!-- 新增/拍照物品區 -->
+  <!-- 新增/拍照物品區 (僅限核准且綁定資料庫後顯示) -->
   <div class="card hidden" id="uploadSection">
     <h3 style="font-size: 0.95rem; margin-bottom: 10px;">➕ 記錄新物品 / 手機拍照</h3>
     <form id="itemForm" onsubmit="handleUpload(event)">
@@ -198,7 +198,7 @@
   </div>
 </div>
 
-<!-- 【Modal 2】設定個人資料庫彈窗 (純淨版：無系統為我建立、無複製信箱) -->
+<!-- 【Modal 2】設定個人資料庫彈窗 -->
 <div id="configModal" class="modal-overlay" onclick="closeModalOnBg(event, 'configModal')">
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">⚙️ 設定個人專屬資料庫</h3>
@@ -300,29 +300,33 @@
       { theme: "outline", size: "small", shape: "pill", text: "signin" }
     );
 
+    // 初始化 TokenClient
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive",
-      callback: async (tokenResponse) => {
-        if (tokenResponse && tokenResponse.access_token) {
-          userAccessToken = tokenResponse.access_token;
-          sessionStorage.setItem("user_access_token", userAccessToken);
-          if (window._afterAuthCallback) {
-            window._afterAuthCallback();
-            window._afterAuthCallback = null;
-          }
-        }
-      }
+      callback: "" // 於 request 時動態指定回呼
     });
   }
 
+  // 確保擁有 Token (互動式彈窗)
   function ensureUserToken(callback) {
     userAccessToken = sessionStorage.getItem("user_access_token");
     if (userAccessToken) {
       callback();
     } else {
-      window._afterAuthCallback = callback;
-      tokenClient.requestAccessToken({ prompt: '' });
+      tokenClient.callback = (resp) => {
+        if (resp.error) {
+          alert("授權失敗：" + resp.error + "\n原因：" + (resp.error_description || "使用者取消或阻擋彈窗"));
+          const btn = document.getElementById("btnSaveConfig");
+          if (btn) { btn.disabled = false; btn.textContent = "授權並自動初始化"; }
+          return;
+        }
+        userAccessToken = resp.access_token;
+        sessionStorage.setItem("user_access_token", userAccessToken);
+        callback();
+      };
+      // 【核心修正】使用 prompt: 'consent' 強制讓使用者在彈窗中勾選授權
+      tokenClient.requestAccessToken({ prompt: 'consent' });
     }
   }
 
@@ -465,7 +469,7 @@
     document.getElementById("configModal").classList.add("active");
   }
 
-  // 由使用者本人授權自動初始化試算表
+  // 使用者本人授權自動初始化試算表
   function initUserDatabaseDirectly() {
     const sheetUrl = document.getElementById("cfgSheetUrl").value.trim();
     const folderUrl = document.getElementById("cfgFolderUrl").value.trim();
@@ -474,16 +478,23 @@
 
     if (!sheetId || !folderId) return alert("請完整填寫 Google 試算表與資料夾網址！");
 
+    // 觸發授權
     ensureUserToken(async () => {
       const btn = document.getElementById("btnSaveConfig");
       btn.disabled = true; btn.textContent = "授權初始化中...";
 
       try {
-        // 1. 呼叫 Sheets API 自動建立 Items 與 Users 工作表
+        // 1. 取得試算表資訊
         const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}`, {
           headers: { Authorization: `Bearer ${userAccessToken}` }
         });
-        if (!metaRes.ok) throw new Error("無法存取試算表，請確認您已登入該試算表的 Google 帳號！");
+        
+        // 若 API 呼叫失敗，解析真實的錯誤日誌
+        if (!metaRes.ok) {
+          const errData = await metaRes.json().catch(() => ({}));
+          const errMsg = (errData.error && errData.error.message) ? errData.error.message : metaRes.statusText;
+          throw new Error(`Google 回報錯誤 (${metaRes.status})：${errMsg}`);
+        }
 
         const metaData = await metaRes.json();
         const existingSheets = metaData.sheets.map(s => s.properties.title);
@@ -514,7 +525,7 @@
           body: JSON.stringify({ values: [["Email", "姓名", "角色", "建立時間"], [currentUser.email, currentUser.name || "擁有者", "ADMIN", new Date().toLocaleString()]] })
         });
 
-        // 儲存至本地與後端主控表 (送出 saveUserConfig，後端保證相容)
+        // 回報主控表
         currentUser.sheetId = sheetId;
         currentUser.folderId = folderId;
         localStorage.setItem("home_item_user", JSON.stringify(currentUser));
