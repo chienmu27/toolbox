@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>家中物品管理系統</title>
+  <!-- Google Identity Services (OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #f1f5f9; color: #1e293b; padding: 12px; }
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    /* 頂部功能列 (手機橫排不折行) */
+    .header-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: white; padding: 10px 14px; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 12px;
+      flex-wrap: nowrap; gap: 6px;
+    }
+    .header-title { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+    .user-section { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+
+    .btn {
+      padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer;
+      border: 1px solid transparent; display: inline-flex; align-items: center;
+      gap: 4px; font-weight: 500; white-space: nowrap; transition: 0.2s;
+    }
+    .btn-light { background: #fff; border-color: #cbd5e1; color: #334155; }
+    .btn-light:hover { background: #f8fafc; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-warning { background: #f59e0b; color: #fff; }
+    .btn-danger { background: #ef4444; color: #fff; }
+    .btn-edit { background: #f1f5f9; color: #0284c7; border-color: #bae6fd; }
+
+    .user-badge {
+      font-size: 0.7rem; padding: 3px 6px; border-radius: 12px;
+      background: #e2e8f0; color: #475569; font-weight: 600; white-space: nowrap;
+    }
+    .user-badge.approved { background: #dcfce7; color: #16a34a; }
+    .user-badge.pending { background: #fef3c7; color: #d97706; }
+    .user-badge.rejected { background: #fee2e2; color: #dc2626; }
+
+    /* 模式與分類工具列 */
+    .controls-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .filter-bar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .tag-btn { background: white; border: 1px solid #cbd5e1; padding: 5px 12px; border-radius: 18px; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+    .tag-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
+
+    .view-switch { display: flex; background: #e2e8f0; border-radius: 8px; padding: 2px; }
+    .view-btn { border: none; background: transparent; padding: 5px 9px; font-size: 0.8rem; border-radius: 6px; cursor: pointer; color: #64748b; }
+    .view-btn.active { background: white; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+    /* 區塊卡片與表單 */
+    .card { background: white; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .form-group { display: flex; flex-direction: column; gap: 3px; }
+    .form-group label { font-size: 0.75rem; font-weight: 600; color: #64748b; }
+    .form-group input { border: 1px solid #cbd5e1; padding: 7px 9px; border-radius: 6px; font-size: 0.85rem; outline: none; }
+
+    /* 格狀照片模式 */
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .item-card { background: white; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; display: flex; flex-direction: column; }
+    .item-thumb-wrap { width: 100%; height: 150px; background-color: #f8fafc; position: relative; }
+    .item-thumb { width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+
+    .status-tag { position: absolute; top: 6px; right: 6px; padding: 2px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; color: #fff; }
+    .status-expired { background: #ef4444; }
+    .status-warning { background: #f59e0b; }
+
+    .item-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .item-title { font-size: 0.95rem; font-weight: 700; color: #0f172a; }
+    .item-detail { font-size: 0.75rem; color: #64748b; line-height: 1.35; }
+    .item-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; border-top: 1px solid #f1f5f9; }
+
+    /* 清單模式 */
+    .gallery-list { display: flex; flex-direction: column; gap: 8px; }
+    .list-item { background: white; border-radius: 8px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #e2e8f0; cursor: pointer; }
+    .list-left { display: flex; align-items: center; gap: 12px; overflow: hidden; }
+    .list-thumb { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: #f1f5f9; }
+    .list-info { display: flex; flex-direction: column; gap: 2px; }
+    .list-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+
+    /* 彈跳視窗 Modal */
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
+    .modal-overlay.active { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 480px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+    .modal-img { max-width: 92vw; max-height: 88vh; border-radius: 6px; }
+
+    .hidden { display: none !important; }
+    @media (max-width: 600px) {
+      body { padding: 8px; }
+      .header-bar { padding: 8px 10px; }
+      .header-title { font-size: 0.95rem; }
+      .btn { padding: 5px 8px; font-size: 0.75rem; }
+      .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .item-thumb-wrap { height: 120px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 頂部功能列 -->
+  <div class="header-bar">
+    <div class="header-title">📦 家中物品</div>
+    <div class="user-section">
+      <button class="btn btn-light" onclick="openInfoModal()">ℹ️ 說明</button>
+      <button class="btn btn-light" onclick="refreshData()">🔄 整理</button>
+      
+      <!-- Google 登入按鈕掛載點 -->
+      <div id="g_id_signin"></div>
+
+      <!-- 登入後狀態 -->
+      <div id="userInfoBlock" class="hidden" style="display:flex; align-items:center; gap:6px;">
+        <span id="userRoleBadge" class="user-badge">訪客</span>
+        <button id="btnApply" class="btn btn-warning hidden" onclick="openApplyModal()">申請系統</button>
+        <button id="btnConfig" class="btn btn-light hidden" onclick="openConfigModal()">⚙️ 資料庫</button>
+        <button class="btn btn-light" onclick="logout()">登出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增/拍照物品區 (僅限核准且綁定資料庫後顯示) -->
+  <div class="card hidden" id="uploadSection">
+    <h3 style="font-size: 0.95rem; margin-bottom: 10px;">➕ 記錄新物品 / 手機拍照</h3>
+    <form id="itemForm" onsubmit="handleUpload(event)">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>物品照片 (手機可直接拍照)</label>
+          <input type="file" id="fileInput" accept="image/*" capture="environment">
+        </div>
+        <div class="form-group">
+          <label>物品名稱 *</label>
+          <input type="text" id="itemName" required placeholder="如：葡萄乾、保鮮盒">
+        </div>
+        <div class="form-group">
+          <label>分類</label>
+          <input type="text" id="categoryInput" list="categoryOptions" placeholder="選擇或輸入">
+          <datalist id="categoryOptions"></datalist>
+        </div>
+        <div class="form-group">
+          <label>數量 / 單位</label>
+          <input type="text" id="itemQuantity" placeholder="如：2 包, 1 盒">
+        </div>
+        <div class="form-group">
+          <label>存放位置</label>
+          <input type="text" id="itemLocation" placeholder="如：客廳零食櫃">
+        </div>
+        <div class="form-group">
+          <label>購買日期</label>
+          <input type="date" id="purchaseDate">
+        </div>
+        <div class="form-group">
+          <label>保存期限</label>
+          <input type="date" id="expiryDate">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary" id="btnSubmit">儲存並上傳</button>
+    </form>
+  </div>
+
+  <!-- 分類篩選與模式切換 -->
+  <div class="controls-row">
+    <div class="filter-bar" id="categoryTabs">
+      <button class="tag-btn active" onclick="filterCategory('全部')">全部</button>
+    </div>
+    <div class="view-switch">
+      <button class="view-btn active" id="btnViewGrid" onclick="switchView('grid')">⊞ 照片</button>
+      <button class="view-btn" id="btnViewList" onclick="switchView('list')">☰ 清單</button>
+    </div>
+  </div>
+
+  <!-- 物品清單容器 -->
+  <div id="itemsContainer" class="gallery-grid"></div>
+</div>
+
+<!-- 【Modal 1】申請使用彈跳視窗 -->
+<div id="applyModal" class="modal-overlay" onclick="closeModalOnBg(event, 'applyModal')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom: 8px;">📝 申請使用管理系統</h3>
+    <p style="font-size:0.8rem; color:#64748b; margin-bottom:12px;">送出申請後，系統會自動寄送信件請管理者進行審核。</p>
+    <div class="form-group" style="margin-bottom:10px;">
+      <label>申請人姓名 / 暱稱</label>
+      <input type="text" id="applyName" required placeholder="如：小明">
+    </div>
+    <div class="form-group" style="margin-bottom:14px;">
+      <label>申請備註 / 使用用途</label>
+      <input type="text" id="applyReason" placeholder="如：個人家中物品收納整理">
+    </div>
+    <div style="text-align:right; gap:8px; display:flex; justify-content:flex-end;">
+      <button class="btn btn-light" onclick="document.getElementById('applyModal').classList.remove('active')">取消</button>
+      <button class="btn btn-primary" id="btnSubmitApply" onclick="submitApplication()">送出申請</button>
+    </div>
+  </div>
+</div>
+
+<!-- 【Modal 2】設定個人試算表與資料夾網址彈窗 -->
+<div id="configModal" class="modal-overlay" onclick="closeModalOnBg(event, 'configModal')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom: 6px;">⚙️ 設定個人專屬資料庫</h3>
+    <p style="font-size:0.8rem; color:#64748b; margin-bottom:12px; line-height:1.4;">
+      請提供您 Google 雲端上的試算表與相片資料夾網址。<br>
+      ⚠️ <strong>重要提醒</strong>：兩者皆需將共用設定設為「<strong>知道連結的使用者均可編輯</strong>」，系統送出後將自動為您建置 Items 與 Users 工作表！
+    </p>
+    <div class="form-group" style="margin-bottom:10px;">
+      <label>Google 試算表完整網址 *</label>
+      <input type="url" id="cfgSheetUrl" required placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+    </div>
+    <div class="form-group" style="margin-bottom:14px;">
+      <label>Google 雲端硬碟照片資料夾網址 *</label>
+      <input type="url" id="cfgFolderUrl" required placeholder="https://drive.google.com/drive/folders/...">
+    </div>
+    <div style="text-align:right; gap:8px; display:flex; justify-content:flex-end;">
+      <button class="btn btn-light" onclick="document.getElementById('configModal').classList.remove('active')">關閉</button>
+      <button class="btn btn-primary" id="btnSaveConfig" onclick="saveUserDatabaseConfig()">自動建置並綁定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 【Modal 3】編輯物品彈窗 -->
+<div id="editModal" class="modal-overlay" onclick="closeModalOnBg(event, 'editModal')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom: 10px;">✏️ 編輯物品內容</h3>
+    <form id="editForm" onsubmit="handleUpdate(event)">
+      <input type="hidden" id="editItemId">
+      <div class="form-group" style="margin-bottom:8px;"><label>物品名稱 *</label><input type="text" id="editName" required></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>分類</label><input type="text" id="editCategory" list="categoryOptions"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>數量</label><input type="text" id="editQuantity"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>存放位置</label><input type="text" id="editLocation"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>購買日期</label><input type="date" id="editPurchaseDate"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>保存期限</label><input type="date" id="editExpiryDate"></div>
+      <div class="form-group" style="margin-bottom:12px;"><label>更換照片 (不換請留空)</label><input type="file" id="editFileInput" accept="image/*" capture="environment"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-light" onclick="document.getElementById('editModal').classList.remove('active')">取消</button>
+        <button type="submit" class="btn btn-primary" id="btnEditSubmit">確認更新</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 【Modal 4】說明與大圖燈箱 -->
+<div id="infoModal" class="modal-overlay" onclick="closeModalOnBg(event, 'infoModal')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom: 8px;">ℹ️ 系統權限與使用說明</h3>
+    <p style="font-size: 0.85rem; line-height: 1.6; color: #475569;">
+      1. <strong>多租戶專屬空間</strong>：核准後輸入個人試算表與資料夾，系統自動建置專屬資料庫。<br>
+      2. <strong>信件快速審核</strong>：申請後管理者可直接在 Email 內一鍵核准。<br>
+      3. <strong>清單雙擊查看照片</strong>：清單模式下連點 2 下項目即可彈出大圖。<br>
+      4. <strong>即期品提示</strong>：距離保存期限 <strong>20 天以內</strong>者自動標記即期標籤。
+    </p>
+    <div style="text-align: right; margin-top: 14px;">
+      <button class="btn btn-primary" onclick="document.getElementById('infoModal').classList.remove('active')">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div id="imageModal" class="modal-overlay" onclick="this.classList.remove('active')">
+  <img id="modalImg" class="modal-img" src="" alt="放大照片">
+</div>
+
+<script>
+  // ==========================================
+  // 【請替換您的金鑰設定】
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxNonWHo1xK638FxaIzPzo6Ciz0-N7EQlmPS229xb5ctQvzhBHPougQx4tdB1-XId9M/exec"; 
+  const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
+  // ==========================================
+
+  let itemsData = [];
+  let currentCategory = "全部";
+  let currentViewMode = localStorage.getItem("item_view_mode") || "grid";
+  let currentUser = null; // { email, name, role, sheetId, folderId }
+  let lastTapTime = 0;
+
+  window.onload = function() {
+    initGoogleAuth();
+    restoreLoginSession();
+    applyViewModeUI();
+  };
+
+  function initGoogleAuth() {
+    if (typeof google === 'undefined') return;
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: handleCredentialResponse
+    });
+    google.accounts.id.renderButton(
+      document.getElementById("g_id_signin"),
+      { theme: "outline", size: "small", shape: "pill", text: "signin" }
+    );
+  }
+
+  async function handleCredentialResponse(response) {
+    const payload = parseJwt(response.credential);
+    currentUser = { email: payload.email, name: payload.name, role: "VISITOR" };
+    localStorage.setItem("home_item_user", JSON.stringify(currentUser));
+    await syncUserRoleAndConfig();
+    updateUI();
+  }
+
+  function parseJwt(token) {
+    var base64Url = token.split('.')[1];
+    var base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    var jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    return JSON.parse(jsonPayload);
+  }
+
+  async function restoreLoginSession() {
+    const saved = localStorage.getItem("home_item_user");
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      await syncUserRoleAndConfig();
+    }
+    updateUI();
+  }
+
+  async function syncUserRoleAndConfig() {
+    if (!currentUser || !currentUser.email) return;
+    try {
+      const res = await fetch(`${GAS_API_URL}?action=getUserStatus&userEmail=${encodeURIComponent(currentUser.email)}`);
+      const ret = await res.json();
+      if (ret.status === "success") {
+        currentUser.role = ret.role;
+        currentUser.sheetId = ret.sheetId || "";
+        currentUser.folderId = ret.folderId || "";
+        localStorage.setItem("home_item_user", JSON.stringify(currentUser));
+        if (currentUser.role === "APPROVED" && currentUser.sheetId) {
+          loadItems();
+        }
+      }
+    } catch (e) {
+      console.warn("無法取得使用者狀態:", e);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("home_item_user");
+    currentUser = null;
+    alert("已成功登出");
+    location.reload();
+  }
+
+  function refreshData() {
+    if (currentUser && currentUser.sheetId) loadItems();
+    else alert("尚未綁定試算表資料庫！");
+  }
+
+  // 介面權限更新
+  function updateUI() {
+    const loginBtn = document.getElementById("g_id_signin");
+    const userInfo = document.getElementById("userInfoBlock");
+    const uploadSection = document.getElementById("uploadSection");
+    const userRoleBadge = document.getElementById("userRoleBadge");
+    const btnApply = document.getElementById("btnApply");
+    const btnConfig = document.getElementById("btnConfig");
+
+    if (currentUser) {
+      loginBtn.classList.add("hidden");
+      userInfo.classList.remove("hidden");
+      userRoleBadge.textContent = currentUser.role === "APPROVED" ? "已核准" : (currentUser.role === "PENDING" ? "審核中" : "未申請");
+      userRoleBadge.className = "user-badge " + (currentUser.role ? currentUser.role.toLowerCase() : "visitor");
+
+      if (currentUser.role === "APPROVED") {
+        btnApply.classList.add("hidden");
+        btnConfig.classList.remove("hidden");
+        if (currentUser.sheetId) {
+          uploadSection.classList.remove("hidden");
+        } else {
+          uploadSection.classList.add("hidden");
+          // 若已核准但尚未設定資料庫，主動提示
+          openConfigModal();
+        }
+      } else if (currentUser.role === "PENDING") {
+        btnApply.classList.add("hidden");
+        btnConfig.classList.add("hidden");
+        uploadSection.classList.add("hidden");
+      } else {
+        btnApply.classList.remove("hidden");
+        btnConfig.classList.add("hidden");
+        uploadSection.classList.add("hidden");
+      }
+    } else {
+      loginBtn.classList.remove("hidden");
+      userInfo.classList.add("hidden");
+      uploadSection.classList.add("hidden");
+    }
+    renderItems();
+  }
+
+  // 申請系統操作
+  function openApplyModal() {
+    if (currentUser) document.getElementById("applyName").value = currentUser.name || "";
+    document.getElementById("applyModal").classList.add("active");
+  }
+
+  async function submitApplication() {
+    const name = document.getElementById("applyName").value.trim();
+    const reason = document.getElementById("applyReason").value.trim();
+    if (!name) return alert("請輸入姓名！");
+
+    const btn = document.getElementById("btnSubmitApply");
+    btn.disabled = true; btn.textContent = "送出中...";
+
+    try {
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "submitApplication",
+          userEmail: currentUser.email,
+          userName: name,
+          reason: reason
+        })
+      });
+      const ret = await res.json();
+      alert(ret.message);
+      document.getElementById("applyModal").classList.remove("active");
+      await syncUserRoleAndConfig();
+      updateUI();
+    } catch (e) {
+      alert("申請失敗：" + e.toString());
+    } finally {
+      btn.disabled = false; btn.textContent = "送出申請";
+    }
+  }
+
+  // 資料庫設定操作
+  function openConfigModal() {
+    document.getElementById("configModal").classList.add("active");
+  }
+
+  async function saveUserDatabaseConfig() {
+    const sheetUrl = document.getElementById("cfgSheetUrl").value.trim();
+    const folderUrl = document.getElementById("cfgFolderUrl").value.trim();
+    if (!sheetUrl || !folderUrl) return alert("請完整填入試算表與相片資料夾網址！");
+
+    const btn = document.getElementById("btnSaveConfig");
+    btn.disabled = true; btn.textContent = "建置中，請稍候...";
+
+    try {
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "setupUserDatabase",
+          userEmail: currentUser.email,
+          sheetUrl: sheetUrl,
+          folderUrl: folderUrl
+        })
+      });
+      const ret = await res.json();
+      alert(ret.message);
+      if (ret.status === "success") {
+        document.getElementById("configModal").classList.remove("active");
+        await syncUserRoleAndConfig();
+        updateUI();
+      }
+    } catch (e) {
+      alert("建置出錯：" + e.toString());
+    } finally {
+      btn.disabled = false; btn.textContent = "自動建置並綁定";
+    }
+  }
+
+  // 取得物品清單
+  async function loadItems() {
+    if (!currentUser || !currentUser.email) return;
+    try {
+      const res = await fetch(`${GAS_API_URL}?action=getItems&userEmail=${encodeURIComponent(currentUser.email)}`);
+      const result = await res.json();
+      if (result.status === "success") {
+        itemsData = result.data;
+        buildCategoryTabs();
+        updateCategoryDatalist();
+        renderItems();
+      }
+    } catch (e) {
+      console.error("載入失敗:", e);
+    }
+  }
+
+  function updateCategoryDatalist() {
+    const datalist = document.getElementById("categoryOptions");
+    const unique = [...new Set(itemsData.map(i => i.category).filter(Boolean))];
+    datalist.innerHTML = unique.map(c => `<option value="${c}">`).join('');
+  }
+
+  function buildCategoryTabs() {
+    const categories = ["全部", ...new Set(itemsData.map(i => i.category).filter(Boolean))];
+    const container = document.getElementById("categoryTabs");
+    container.innerHTML = categories.map(cat => `
+      <button class="tag-btn ${cat === currentCategory ? 'active' : ''}" onclick="filterCategory('${cat}')">${cat}</button>
+    `).join('');
+  }
+
+  function filterCategory(cat) {
+    currentCategory = cat;
+    buildCategoryTabs();
+    renderItems();
+  }
+
+  function switchView(mode) {
+    currentViewMode = mode;
+    localStorage.setItem("item_view_mode", mode);
+    applyViewModeUI();
+    renderItems();
+  }
+
+  function applyViewModeUI() {
+    document.getElementById("btnViewGrid").classList.toggle("active", currentViewMode === 'grid');
+    document.getElementById("btnViewList").classList.toggle("active", currentViewMode === 'list');
+    document.getElementById("itemsContainer").className = (currentViewMode === 'grid') ? "gallery-grid" : "gallery-list";
+  }
+
+  function renderItems() {
+    const container = document.getElementById("itemsContainer");
+    const list = currentCategory === "全部" ? itemsData : itemsData.filter(i => i.category === currentCategory);
+    const canManage = currentUser && currentUser.role === "APPROVED" && currentUser.sheetId;
+    const today = new Date(); today.setHours(0,0,0,0);
+
+    if (currentViewMode === 'grid') {
+      container.innerHTML = list.map(item => {
+        let statusTag = getExpiryBadge(item.expiryDate, today);
+        const imgHtml = item.url 
+          ? `<img class="item-thumb" src="${item.url}" alt="${item.name}" onclick="openImgModal('${item.url.replace('&sz=w800', '&sz=w1600')}')">`
+          : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:0.8rem;">無照片</div>`;
+
+        const actionBtns = canManage ? `
+          <div style="display:flex; gap:4px;">
+            <button class="btn btn-edit" style="padding:2px 6px; font-size:0.7rem;" onclick='openEditModal(${JSON.stringify(item)})'>編輯</button>
+            <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="deleteItem('${item.id}')">刪除</button>
+          </div>
+        ` : ``;
+
+        return `
+          <div class="item-card">
+            <div class="item-thumb-wrap">${imgHtml}${statusTag}</div>
+            <div class="item-body">
+              <div class="item-title">${item.name}</div>
+              <div class="item-detail"><strong>分類：</strong>${item.category || "未分類"}</div>
+              <div class="item-detail"><strong>數量：</strong>${item.quantity || "1"}</div>
+              <div class="item-detail"><strong>存放位置：</strong>${item.location || "未設定"}</div>
+              <div class="item-detail"><strong>保存期限：</strong>${item.expiryDate || "無"}</div>
+              <div class="item-footer">
+                <span style="font-size:0.7rem; color:#94a3b8;">${item.purchaseDate ? '買於:' + item.purchaseDate : ''}</span>
+                ${actionBtns}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      container.innerHTML = list.map(item => {
+        let statusTag = getExpiryBadge(item.expiryDate, today);
+        const bigUrl = item.url ? item.url.replace('&sz=w800', '&sz=w1600') : '';
+        const actionBtns = canManage ? `
+          <button class="btn btn-edit" style="padding:2px 6px; font-size:0.7rem;" onclick='event.stopPropagation(); openEditModal(${JSON.stringify(item)})'>編輯</button>
+          <button class="btn btn-danger" style="padding:2px 6px; font-size:0.7rem;" onclick="event.stopPropagation(); deleteItem('${item.id}')">刪除</button>
+        ` : ``;
+
+        return `
+          <div class="list-item" ondblclick="handleItemDblClick('${bigUrl}')" onclick="handleMobileTap('${bigUrl}')">
+            <div class="list-left">
+              ${item.url ? `<img class="list-thumb" src="${item.url}">` : `<div class="list-thumb" style="display:flex;align-items:center;justify-content:center;font-size:0.65rem;color:#94a3b8;">無圖</div>`}
+              <div class="list-info">
+                <div class="list-title">${item.name} ${statusTag}</div>
+                <div style="font-size:0.75rem; color:#64748b;">位置: ${item.location || "未設定"} | 數量: ${item.quantity || "1"} | 期限: ${item.expiryDate || "無"}</div>
+              </div>
+            </div>
+            <div>${actionBtns}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function getExpiryBadge(expiryDate, today) {
+    if (!expiryDate) return '';
+    const expDate = new Date(expiryDate); expDate.setHours(0, 0, 0, 0);
+    const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) return '<span class="status-tag status-expired">已過期</span>';
+    if (diffDays <= 20) return `<span class="status-tag status-warning">即期 (剩 ${diffDays} 天)</span>`;
+    return '';
+  }
+
+  function handleItemDblClick(imgUrl) {
+    if (imgUrl) openImgModal(imgUrl);
+    else alert("該物品無照片");
+  }
+
+  function handleMobileTap(imgUrl) {
+    const now = new Date().getTime();
+    if (now - lastTapTime < 300 && now - lastTapTime > 0) handleItemDblClick(imgUrl);
+    lastTapTime = now;
+  }
+
+  async function handleUpload(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnSubmit");
+    btn.disabled = true; btn.textContent = "上傳中...";
+
+    try {
+      const fileInput = document.getElementById("fileInput");
+      let base64 = "", filename = "", mimeType = "";
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        base64 = await fileToBase64(file);
+        filename = file.name; mimeType = file.type;
+      }
+
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "uploadItem",
+          userEmail: currentUser.email,
+          name: document.getElementById("itemName").value.trim(),
+          category: document.getElementById("categoryInput").value.trim() || "未分類",
+          quantity: document.getElementById("itemQuantity").value.trim(),
+          location: document.getElementById("itemLocation").value.trim(),
+          purchaseDate: document.getElementById("purchaseDate").value,
+          expiryDate: document.getElementById("expiryDate").value,
+          fileBase64: base64, filename: filename, mimeType: mimeType
+        })
+      });
+      const ret = await res.json();
+      if (ret.status === "success") {
+        alert("物品紀錄成功！");
+        document.getElementById("itemForm").reset();
+        loadItems();
+      } else {
+        alert("失敗：" + ret.message);
+      }
+    } catch (err) { alert("出錯：" + err.toString()); }
+    finally { btn.disabled = false; btn.textContent = "儲存並上傳"; }
+  }
+
+  function openEditModal(item) {
+    document.getElementById("editItemId").value = item.id;
+    document.getElementById("editName").value = item.name || "";
+    document.getElementById("editCategory").value = item.category || "";
+    document.getElementById("editQuantity").value = item.quantity || "";
+    document.getElementById("editLocation").value = item.location || "";
+    document.getElementById("editPurchaseDate").value = item.purchaseDate || "";
+    document.getElementById("editExpiryDate").value = item.expiryDate || "";
+    document.getElementById("editFileInput").value = "";
+    document.getElementById("editModal").classList.add("active");
+  }
+
+  async function handleUpdate(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnEditSubmit");
+    btn.disabled = true; btn.textContent = "更新中...";
+    try {
+      const fileInput = document.getElementById("editFileInput");
+      let base64 = "", filename = "", mimeType = "";
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        base64 = await fileToBase64(file);
+        filename = file.name; mimeType = file.type;
+      }
+
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "updateItem",
+          userEmail: currentUser.email,
+          id: document.getElementById("editItemId").value,
+          name: document.getElementById("editName").value.trim(),
+          category: document.getElementById("editCategory").value.trim() || "未分類",
+          quantity: document.getElementById("editQuantity").value.trim(),
+          location: document.getElementById("editLocation").value.trim(),
+          purchaseDate: document.getElementById("editPurchaseDate").value,
+          expiryDate: document.getElementById("editExpiryDate").value,
+          fileBase64: base64, filename: filename, mimeType: mimeType
+        })
+      });
+      const ret = await res.json();
+      if (ret.status === "success") {
+        alert("更新成功！");
+        document.getElementById("editModal").classList.remove("active");
+        loadItems();
+      } else { alert("更新失敗：" + ret.message); }
+    } catch (err) { alert("更新出錯：" + err.toString()); }
+    finally { btn.disabled = false; btn.textContent = "確認更新"; }
+  }
+
+  async function deleteItem(id) {
+    if (!confirm("確定要刪除此物品與照片嗎？")) return;
+    try {
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "deleteItem", id: id, userEmail: currentUser.email })
+      });
+      const ret = await res.json();
+      if (ret.status === "success") { alert("刪除成功！"); loadItems(); }
+      else { alert("刪除失敗：" + ret.message); }
+    } catch (e) { alert("連線失敗"); }
+  }
+
+  function fileToBase64(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader(); r.readAsDataURL(file);
+      r.onload = () => res(r.result); r.onerror = e => rej(e);
+    });
+  }
+
+  function openInfoModal() { document.getElementById("infoModal").classList.add("active"); }
+  function openImgModal(url) { document.getElementById("modalImg").src = url; document.getElementById("imageModal").classList.add("active"); }
+  function closeModalOnBg(e, id) { if (e.target.id === id) document.getElementById(id).classList.remove("active"); }
+</script>
+</body>
+</html>
