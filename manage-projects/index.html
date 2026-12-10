@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>家中物品管理系統</title>
+  <title>物品管理系統</title>
   <!-- Google Identity Services (純身分登入) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -21,7 +21,7 @@
       box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 12px;
       flex-wrap: nowrap; gap: 6px;
     }
-    .header-title { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+    .header-title { font-size: 1.05rem; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
     .user-section { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 
     .btn {
@@ -32,6 +32,7 @@
     .btn-light { background: #fff; border-color: #cbd5e1; color: #334155; }
     .btn-light:hover { background: #f8fafc; }
     .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
     .btn-warning { background: #f59e0b; color: #fff; }
     .btn-danger { background: #ef4444; color: #fff; }
     .btn-edit { background: #f1f5f9; color: #0284c7; border-color: #bae6fd; }
@@ -43,7 +44,7 @@
     .user-badge.approved { background: #dcfce7; color: #16a34a; }
     .user-badge.pending { background: #fef3c7; color: #d97706; }
 
-    /* 控制列 */
+    /* 控制工具列 */
     .controls-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     .filter-bar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .filter-bar::-webkit-scrollbar { display: none; }
@@ -54,7 +55,7 @@
     .view-btn { border: none; background: transparent; padding: 5px 9px; font-size: 0.8rem; border-radius: 6px; cursor: pointer; color: #64748b; }
     .view-btn.active { background: white; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
 
-    /* 表單區塊 */
+    /* 新增表單區塊 (預設可隱藏折疊) */
     .card { background: white; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 14px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 10px; }
     .form-group { display: flex; flex-direction: column; gap: 3px; }
@@ -89,7 +90,6 @@
     .modal-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 480px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
     .modal-img { max-width: 92vw; max-height: 88vh; border-radius: 6px; }
 
-    /* 醒目的簡易共用提示 */
     .guide-box {
       background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 0.85rem; line-height: 1.6; color: #1e40af;
     }
@@ -108,12 +108,19 @@
 <body>
 
 <div class="container">
-  <!-- 頂部列 -->
+  <!-- 頂部列：動態載入申請備註標題 -->
   <div class="header-bar">
-    <div class="header-title">📦 家中物品</div>
+    <div class="header-title">
+      <span>📦</span>
+      <span id="systemTitleText">家中物品</span>
+    </div>
     <div class="user-section">
       <button class="btn btn-light" onclick="openInfoModal()">ℹ️ 說明</button>
       <button class="btn btn-light" onclick="refreshData()">🔄 整理</button>
+      
+      <!-- 折疊新增表單按鈕 (核准且綁定後顯示，預設收起) -->
+      <button id="btnToggleUpload" class="btn btn-primary hidden" onclick="toggleUploadSection()">➕ 記錄物品</button>
+
       <div id="g_id_signin"></div>
 
       <div id="userInfoBlock" class="hidden" style="display:flex; align-items:center; gap:6px;">
@@ -125,9 +132,12 @@
     </div>
   </div>
 
-  <!-- 新增/拍照物品區 (僅限核准且綁定資料庫後顯示) -->
-  <div class="card hidden" id="uploadSection">
-    <h3 style="font-size: 0.95rem; margin-bottom: 10px;">➕ 記錄新物品 / 手機拍照</h3>
+  <!-- 新增/拍照物品區 (預設隱藏收合，避免佔用版面) -->
+  <div class="card hidden" id="uploadSection" style="display: none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <h3 style="font-size: 0.95rem;">➕ 記錄新物品 / 手機拍照</h3>
+      <button type="button" class="btn btn-light" style="padding: 2px 8px; font-size: 0.75rem;" onclick="toggleUploadSection()">收起 ▴</button>
+    </div>
     <form id="itemForm" onsubmit="handleUpload(event)">
       <div class="form-grid">
         <div class="form-group">
@@ -160,7 +170,10 @@
           <input type="date" id="expiryDate">
         </div>
       </div>
-      <button type="submit" class="btn btn-primary" id="btnSubmit">儲存並上傳</button>
+      <div style="display:flex; gap:8px;">
+        <button type="submit" class="btn btn-primary" id="btnSubmit">儲存並上傳</button>
+        <button type="button" class="btn btn-light" onclick="toggleUploadSection()">取消</button>
+      </div>
     </form>
   </div>
 
@@ -189,8 +202,8 @@
       <input type="text" id="applyName" required placeholder="如：東海工作人員">
     </div>
     <div class="form-group" style="margin-bottom:14px;">
-      <label>申請備註 / 使用用途</label>
-      <input type="text" id="applyReason" placeholder="如：器材使用管理">
+      <label>申請備註 / 使用用途 (將作為系統首頁標題)</label>
+      <input type="text" id="applyReason" required placeholder="如：器材使用管理、實驗室物品管理">
     </div>
     <div style="text-align:right; gap:8px; display:flex; justify-content:flex-end;">
       <button class="btn btn-light" onclick="document.getElementById('applyModal').classList.remove('active')">取消</button>
@@ -199,7 +212,7 @@
   </div>
 </div>
 
-<!-- 【Modal 2】設定個人資料庫彈窗 (統一設定：知道連結即可編輯) -->
+<!-- 【Modal 2】設定個人資料庫彈窗 -->
 <div id="configModal" class="modal-overlay" onclick="closeModalOnBg(event, 'configModal')">
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">⚙️ 設定個人專屬資料庫</h3>
@@ -289,7 +302,6 @@
   function initGoogleAuth() {
     if (typeof google === 'undefined') return;
 
-    // 基本身分登入 (純身分確認，完全無任何 Google Drive 存取警告視窗)
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: handleCredentialResponse
@@ -302,7 +314,7 @@
 
   async function handleCredentialResponse(response) {
     const payload = parseJwt(response.credential);
-    currentUser = { email: payload.email, name: payload.name, role: "VISITOR" };
+    currentUser = { email: payload.email, name: payload.name, role: "VISITOR", customTitle: "物品管理" };
     localStorage.setItem("home_item_user", JSON.stringify(currentUser));
     await syncUserRoleAndConfig();
     updateUI();
@@ -321,6 +333,9 @@
     const saved = localStorage.getItem("home_item_user");
     if (saved) {
       currentUser = JSON.parse(saved);
+      if (currentUser.customTitle) {
+        document.getElementById("systemTitleText").textContent = currentUser.customTitle;
+      }
       await syncUserRoleAndConfig();
     }
     updateUI();
@@ -335,6 +350,13 @@
         currentUser.role = ret.role;
         currentUser.sheetId = ret.sheetId || "";
         currentUser.folderId = ret.folderId || "";
+        
+        // 【核心更新 1】動態更新系統標題為申請用途
+        if (ret.customTitle) {
+          currentUser.customTitle = ret.customTitle;
+          document.getElementById("systemTitleText").textContent = ret.customTitle;
+        }
+
         localStorage.setItem("home_item_user", JSON.stringify(currentUser));
         if (currentUser.role === "APPROVED" && currentUser.sheetId) {
           loadItems();
@@ -357,9 +379,26 @@
     else alert("尚未綁定試算表資料庫！");
   }
 
+  // 【核心更新 2】切換「記錄新物品」工作區塊的展開/收合
+  function toggleUploadSection() {
+    const section = document.getElementById("uploadSection");
+    const toggleBtn = document.getElementById("btnToggleUpload");
+    const isHidden = section.style.display === "none";
+
+    if (isHidden) {
+      section.style.display = "block";
+      section.classList.remove("hidden");
+      toggleBtn.textContent = "✖️ 收起";
+    } else {
+      section.style.display = "none";
+      toggleBtn.textContent = "➕ 記錄物品";
+    }
+  }
+
   function updateUI() {
     const loginBtn = document.getElementById("g_id_signin");
     const userInfo = document.getElementById("userInfoBlock");
+    const btnToggleUpload = document.getElementById("btnToggleUpload");
     const uploadSection = document.getElementById("uploadSection");
     const userRoleBadge = document.getElementById("userRoleBadge");
     const btnApply = document.getElementById("btnApply");
@@ -375,24 +414,30 @@
         btnApply.classList.add("hidden");
         btnConfig.classList.remove("hidden");
         if (currentUser.sheetId && currentUser.folderId) {
-          uploadSection.classList.remove("hidden");
+          btnToggleUpload.classList.remove("hidden"); // 顯示展開按鈕
+          uploadSection.style.display = "none";       // 表單預設維持收起
         } else {
-          uploadSection.classList.add("hidden");
+          btnToggleUpload.classList.add("hidden");
+          uploadSection.style.display = "none";
           openConfigModal();
         }
       } else if (currentUser.role === "PENDING") {
         btnApply.classList.add("hidden");
         btnConfig.classList.add("hidden");
-        uploadSection.classList.add("hidden");
+        btnToggleUpload.classList.add("hidden");
+        uploadSection.style.display = "none";
       } else {
         btnApply.classList.remove("hidden");
         btnConfig.classList.add("hidden");
-        uploadSection.classList.add("hidden");
+        btnToggleUpload.classList.add("hidden");
+        uploadSection.style.display = "none";
       }
     } else {
       loginBtn.classList.remove("hidden");
       userInfo.classList.add("hidden");
-      uploadSection.classList.add("hidden");
+      btnToggleUpload.classList.add("hidden");
+      uploadSection.style.display = "none";
+      document.getElementById("systemTitleText").textContent = "家中物品";
     }
     renderItems();
   }
@@ -405,7 +450,7 @@
   async function submitApplication() {
     const name = document.getElementById("applyName").value.trim();
     const reason = document.getElementById("applyReason").value.trim();
-    if (!name) return alert("請輸入姓名！");
+    if (!name || !reason) return alert("請完整填寫姓名與申請備註！");
 
     const btn = document.getElementById("btnSubmitApply");
     btn.disabled = true; btn.textContent = "送出中...";
@@ -640,6 +685,7 @@
       if (ret.status === "success") {
         alert("物品紀錄成功！");
         document.getElementById("itemForm").reset();
+        toggleUploadSection(); // 【優化】儲存成功後自動收折面板
         loadItems();
       } else {
         alert("上傳失敗：" + ret.message);
