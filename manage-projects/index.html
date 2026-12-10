@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>家中物品管理系統</title>
-  <!-- Google Identity Services (純登入，無敏感權限要求) -->
+  <!-- Google Identity Services (純身分登入) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -86,11 +86,12 @@
     /* Modal 視窗 */
     .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
     .modal-overlay.active { display: flex; }
-    .modal-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 500px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 18px; max-width: 480px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
     .modal-img { max-width: 92vw; max-height: 88vh; border-radius: 6px; }
 
+    /* 醒目的簡易共用提示 */
     .guide-box {
-      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-size: 0.8rem; line-height: 1.6; color: #1e40af;
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 0.85rem; line-height: 1.6; color: #1e40af;
     }
 
     .hidden { display: none !important; }
@@ -198,20 +199,15 @@
   </div>
 </div>
 
-<!-- 【Modal 2】設定個人資料庫彈窗 (含清楚權限提醒) -->
+<!-- 【Modal 2】設定個人資料庫彈窗 (統一設定：知道連結即可編輯) -->
 <div id="configModal" class="modal-overlay" onclick="closeModalOnBg(event, 'configModal')">
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">⚙️ 設定個人專屬資料庫</h3>
 
     <div class="guide-box">
-      <strong>⚠️ 權限設定步驟（請務必完成，系統才能寫入）：</strong><br>
-      請在您自己的 Google 雲端建立空白試算表與相片資料夾，點擊「共用」依序設定：<br>
-      • <strong>一般帳號</strong>：將一般存取權設為「<strong>知道連結的任何人均可編輯</strong>」。<br>
-      • <strong>學校/教育帳號</strong>：請將管理員信箱新增為【<strong>編輯者</strong>】：
-      <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
-        <input type="text" id="adminEmailDisplay" readonly value="chienmu@dhips.ttct.edu.tw" style="background:#fff; border:1px solid #93c5fd; padding:3px 6px; font-weight:bold; font-size:0.75rem; border-radius:4px; flex:1;">
-        <button class="btn btn-light" type="button" onclick="copyAdminEmail()" style="padding:3px 8px; font-size:0.75rem;">複製信箱</button>
-      </div>
+      <strong>📌 快速授權說明（只需設定一次）：</strong><br>
+      請在您自己的 Google 雲端建立空白試算表與相片資料夾，並分別點擊「<strong>共用</strong>」，將一般存取權改為：<br>
+      👉「<strong>知道連結的任何人均可編輯</strong>」即可！
     </div>
 
     <div class="form-group" style="margin-bottom:10px;">
@@ -256,8 +252,8 @@
   <div class="modal-box" onclick="event.stopPropagation()">
     <h3 style="margin-bottom: 8px;">ℹ️ 系統權限與使用說明</h3>
     <p style="font-size: 0.85rem; line-height: 1.6; color: #475569;">
-      1. <strong>自備資料庫</strong>：審核通過後，只需建立空白試算表與資料夾，系統將一鍵自動建置 Items 與 Users 工作表。<br>
-      2. <strong>隱私與安全</strong>：檔案完全在您個人的雲端硬碟，不占管理者空間。<br>
+      1. <strong>自備資料庫</strong>：審核通過後，建立空白試算表與資料夾並開放「知道連結可編輯」，系統自動建置 Items 與 Users 工作表。<br>
+      2. <strong>隱私與空間</strong>：檔案完全存放在您個人的雲端硬碟，不占管理者空間。<br>
       3. <strong>清單雙擊看大圖</strong>：清單模式下連點 2 下項目即可彈出大圖。<br>
       4. <strong>20 天即期提醒</strong>：距離保存期限 <strong>20 天以內</strong>者自動標記即期標籤。
     </p>
@@ -293,7 +289,7 @@
   function initGoogleAuth() {
     if (typeof google === 'undefined') return;
 
-    // 基本身分登入 (完全不需要任何敏感 Scope 權限)
+    // 基本身分登入 (純身分確認，完全無任何 Google Drive 存取警告視窗)
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: handleCredentialResponse
@@ -339,9 +335,6 @@
         currentUser.role = ret.role;
         currentUser.sheetId = ret.sheetId || "";
         currentUser.folderId = ret.folderId || "";
-        if (ret.adminEmail) {
-          document.getElementById("adminEmailDisplay").value = ret.adminEmail;
-        }
         localStorage.setItem("home_item_user", JSON.stringify(currentUser));
         if (currentUser.role === "APPROVED" && currentUser.sheetId) {
           loadItems();
@@ -441,13 +434,6 @@
 
   function openConfigModal() {
     document.getElementById("configModal").classList.add("active");
-  }
-
-  function copyAdminEmail() {
-    const emailInput = document.getElementById("adminEmailDisplay");
-    emailInput.select();
-    document.execCommand("copy");
-    alert("已複製管理員信箱：" + emailInput.value + "\n請至 Google 雲端硬碟將試算表與資料夾新增此信箱為【編輯者】！");
   }
 
   // 儲存並一鍵初始化試算表
