@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>智慧打卡管理系統</title>
+    <title>打卡管理系統</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Identity Services (OAuth 2.0) -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -26,7 +26,7 @@
     <!-- 頂部資訊列 -->
     <div class="flex justify-between items-center pb-4 mb-4 border-b">
         <div>
-            <h1 class="text-xl font-bold text-gray-800">智慧打卡管理系統</h1>
+            <h1 class="text-xl font-bold text-gray-800">打卡管理系統</h1>
             <p id="sub-header-msg" class="text-xs text-gray-500">Google OAuth 2.0 官方安全認證</p>
         </div>
         <div id="user-profile-badge" class="hidden flex items-center gap-3">
@@ -39,26 +39,26 @@
     <div id="view-auth-gate" class="text-center py-10">
         <div class="w-16 h-16 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">🔐</div>
         <h2 class="text-2xl font-bold text-gray-800 mb-2">管理者驗證登入</h2>
-        <p class="text-sm text-gray-500 mb-6 max-w-sm mx-auto">本後台供各單位管理人員使用。請點擊下方使用 Google 帳號授權：</p>
+        <p class="text-sm text-gray-500 mb-6 max-w-sm mx-auto">本後台供單位管理者登入。登入後僅可管理您專屬單位的打卡資訊：</p>
         <div class="flex justify-center mb-6">
             <div id="g_id_manager_signin"></div>
         </div>
-        <p class="text-xs text-gray-400">總管理者信箱：chienmu@dhips.ttct.edu.tw</p>
+        <p class="text-xs text-gray-400">最高管理者：chienmu@dhips.ttct.edu.tw (可管理所有單位)</p>
     </div>
 
-    <!-- 2. 管理者申請授權畫面 -->
+    <!-- 2. 管理者申請授權畫面 (【優化 2】：輸入單位/活動名稱，自動建立工作表) -->
     <div id="view-apply" class="hidden py-6">
         <div class="bg-amber-50 border-l-4 border-amber-500 p-4 mb-5 rounded">
             <h3 class="text-amber-800 font-bold">尚未獲得管理授權</h3>
-            <p class="text-xs text-amber-700 mt-1">您的帳號尚未被列入管理者名冊。送出申請後，總管理者信箱將收到審核信件。</p>
+            <p class="text-xs text-amber-700 mt-1">請填寫申請資訊。送出時<b>系統將自動為您建立專屬的打卡工作表</b>，並通知最高管理者審核。</p>
         </div>
         <label class="block text-xs font-bold text-gray-600">Google 信箱</label>
         <input type="email" id="apply-email" class="data-input bg-gray-100" readonly>
         <label class="block text-xs font-bold text-gray-600">姓名</label>
-        <input type="text" id="apply-name" class="data-input" placeholder="請輸入姓名">
-        <label class="block text-xs font-bold text-gray-600">所屬單位 (例：圖書、行政、總務)</label>
-        <input type="text" id="apply-unit" class="data-input" placeholder="請輸入單位名稱">
-        <button onclick="submitManagerApplication()" class="main-btn mt-2">送出授權申請</button>
+        <input type="text" id="apply-name" class="data-input" placeholder="請輸入您的真實姓名">
+        <label class="block text-xs font-bold text-indigo-700">單位或活動名稱 (重要：將自動以此名稱建立打卡工作表)</label>
+        <input type="text" id="apply-unit" class="data-input border-indigo-300" placeholder="例如：圖書館、行政處、校慶活動">
+        <button onclick="submitManagerApplication()" class="main-btn mt-2">送出申請並自動建立工作表</button>
         <button onclick="handleSignOut()" class="w-full text-center text-xs text-gray-500 mt-3 py-2">切換其他帳號</button>
     </div>
 
@@ -66,7 +66,7 @@
     <div id="view-pending" class="hidden text-center py-12">
         <div class="text-5xl mb-4">⏳</div>
         <h2 class="text-xl font-bold text-gray-800">授權審核中</h2>
-        <p class="text-sm text-gray-500 mt-2 max-w-sm mx-auto">已寄送信件至總管理者 (chienmu@dhips.ttct.edu.tw)。管理者可直接於信件點選「核准授權」。</p>
+        <p class="text-sm text-gray-500 mt-2 max-w-sm mx-auto">工作表已建立完成！已發送審核通知至最高管理者 (chienmu@dhips.ttct.edu.tw)，核准後即可登入使用。</p>
         <button onclick="checkCurrentUserStatus()" class="main-btn max-w-xs mx-auto mt-6">重新整理狀態</button>
     </div>
 
@@ -92,10 +92,10 @@
                 </label>
             </div>
 
-            <!-- 控制參數 (手動與自動均可指定單位) -->
+            <!-- 控制參數 (【優化 1】：單位管理者僅能選擇自己負責的單位) -->
             <div class="grid grid-cols-2 gap-3 mb-3">
                 <div>
-                    <label class="text-xs font-bold text-gray-600" id="project-select-label">指定打卡項目 (單位)</label>
+                    <label class="text-xs font-bold text-gray-600" id="project-select-label">負責打卡項目 (單位)</label>
                     <select id="gen-project-list" class="data-input" onchange="onProjectChange()"></select>
                 </div>
                 <div id="manual-type-wrapper">
@@ -107,7 +107,6 @@
                 </div>
             </div>
 
-            <!-- 排程即時狀態提示 -->
             <div id="schedule-status-banner" class="hidden mb-4 p-3 rounded-lg text-xs font-bold text-center bg-gray-100 text-gray-700"></div>
 
             <button id="btn-manual-gen" onclick="manualRefreshQR()" class="main-btn">手動生成時段 QR-code</button>
@@ -121,16 +120,16 @@
             </div>
         </div>
 
-        <!-- 子分頁 B: 員工名單管理 -->
+        <!-- 子分頁 B: 員工名單管理 (【優化 1】：單位管理者僅管理該單位員工) -->
         <div id="sub-view-emp" class="hidden">
             <div class="bg-gray-50 border p-3 rounded-lg mb-4 text-xs text-gray-600">
-                <b>核准名冊：</b> 僅有狀態為 <span class="text-green-600 font-bold">「已核准」</span> 的員工帳號方可掃碼完成打卡。可設定所屬單位以防止跨單位打卡。
+                <b>單位名冊管理：</b> 您目前負責管理 <span id="emp-unit-indicator" class="font-bold text-indigo-700"></span> 的員工名單。僅有狀態為 <span class="text-green-600 font-bold">「已核准」</span> 且符合該單位的員工方可掃碼打卡。
             </div>
             
             <div class="grid grid-cols-4 gap-2 mb-3">
                 <input type="email" id="new-emp-email" placeholder="員工 Google Email" class="data-input text-xs">
                 <input type="text" id="new-emp-name" placeholder="員工姓名" class="data-input text-xs">
-                <input type="text" id="new-emp-unit" placeholder="所屬單位 (例: 圖書)" class="data-input text-xs">
+                <input type="text" id="new-emp-unit" placeholder="所屬單位" class="data-input text-xs bg-gray-50" readonly>
                 <button onclick="addNewEmployee()" class="main-btn text-xs">新增核准員工</button>
             </div>
 
@@ -152,7 +151,7 @@
             </div>
         </div>
 
-        <!-- 子分頁 C: 查詢紀錄 -->
+        <!-- 子分頁 C: 查詢紀錄 (【優化 1】：單位管理者僅能查詢自己單位的紀錄) -->
         <div id="sub-view-query" class="hidden">
             <div class="grid grid-cols-3 gap-2 mb-2">
                 <div>
@@ -196,7 +195,7 @@
         </div>
     </div>
 
-    <!-- 5. 員工手機掃碼打卡頁面 (全面使用 Google OAuth 2.0，免手動輸入) -->
+    <!-- 5. 員工手機掃碼打卡頁面 -->
     <div id="view-scanner-checkin" class="hidden py-6">
         <div class="text-center mb-6">
             <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 font-bold rounded-full text-xs" id="checkin-badge">打卡報到</span>
@@ -205,7 +204,6 @@
         </div>
 
         <div class="bg-white border p-6 rounded-2xl shadow-sm text-center">
-            <!-- 尚未驗證 Google 時顯示 -->
             <div id="emp-signin-box">
                 <p class="text-sm text-gray-600 mb-4">請使用 <span class="font-bold text-indigo-700">Google 帳號</span> 驗證以完成打卡：</p>
                 <div class="flex justify-center mb-4">
@@ -214,12 +212,10 @@
                 <p class="text-xs text-gray-400">系統將自動比對核准名冊與單次簽到退規則</p>
             </div>
 
-            <!-- 已驗證 Google，顯示同仁資料並確認送出 -->
             <div id="emp-confirm-box" class="hidden">
-                <div class="w-14 h-14 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center mx-auto mb-3 text-xl font-bold" id="emp-avatar">👤</div>
+                <div class="w-14 h-14 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center mx-auto mb-3 text-xl font-bold">👤</div>
                 <h3 class="text-lg font-bold text-gray-800" id="emp-google-name"></h3>
                 <p class="text-xs text-gray-500 mb-5" id="emp-google-email"></p>
-
                 <button onclick="sendOAuthClockIn()" id="btn-confirm-clockin" class="main-btn py-3 text-base">確認送出簽到退</button>
             </div>
         </div>
@@ -242,12 +238,12 @@
 
 <script>
     // ==========================================================
-    // 系統金鑰與網址設定
+    // 系統常數設定 (請在此替換您的金鑰與部署網址)
     // ==========================================================
     const GAS_URL = "https://script.google.com/macros/s/AKfycbwl_x4ZDHxMy3fyI9CWLbVyM3AqSjcPE-CI-JxTGG8vkmHmenzMTo082wXxdNK_Saxi/exec"; 
     const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com"; // 請替換為您的 OAuth 用戶端 ID
 
-    let currentManager = { email: "", name: "", sub: "" };
+    let currentManager = { email: "", name: "", sub: "", unit: "", isSuperAdmin: false };
     let activeSchedules = [];
     let scheduleIntervalTimer = null;
     let urlClockinParams = null;
@@ -258,7 +254,6 @@
         initGoogleOAuth();
     };
 
-    // 1. 檢查網址參數：判斷是否為手機掃碼簽到
     function parseUrlParams() {
         const p = new URLSearchParams(window.location.search);
         const project = p.get('p');
@@ -274,7 +269,6 @@
         }
     }
 
-    // 2. 初始化 Google Identity Services 認證
     function initGoogleOAuth() {
         if (typeof google === 'undefined') return;
 
@@ -284,7 +278,6 @@
             auto_select: false
         });
 
-        // 判斷當前畫面渲染對應的 Google 登入按鈕
         if (urlClockinParams) {
             google.accounts.id.renderButton(
                 document.getElementById("g_id_employee_signin"),
@@ -298,7 +291,6 @@
         }
     }
 
-    // 3. Google 登入回傳處理
     function handleGoogleAuthCallback(response) {
         try {
             const base64Url = response.credential.split('.')[1];
@@ -307,18 +299,12 @@
             const payload = JSON.parse(jsonPayload);
 
             if (urlClockinParams) {
-                // 員工掃碼打卡流程
-                verifiedEmployeeGoogle = {
-                    email: payload.email,
-                    name: payload.name,
-                    sub: payload.sub
-                };
+                verifiedEmployeeGoogle = { email: payload.email, name: payload.name, sub: payload.sub };
                 document.getElementById('emp-signin-box').classList.add('hidden');
                 document.getElementById('emp-confirm-box').classList.remove('hidden');
                 document.getElementById('emp-google-name').innerText = payload.name;
                 document.getElementById('emp-google-email').innerText = payload.email;
             } else {
-                // 管理者後台登入流程
                 currentManager.email = payload.email;
                 currentManager.name = payload.name;
                 currentManager.sub = payload.sub;
@@ -329,7 +315,6 @@
         }
     }
 
-    // 4. 員工確認送出簽到退（OAuth 免手輸）
     async function sendOAuthClockIn() {
         if (!verifiedEmployeeGoogle || !urlClockinParams) return;
 
@@ -366,7 +351,7 @@
         }
     }
 
-    // 5. 管理者身分檢核
+    // 驗證管理者身分與負責單位
     async function checkCurrentUserStatus() {
         showLoading(true);
         try {
@@ -378,8 +363,22 @@
             showLoading(false);
 
             if (res.status === "Approved") {
-                document.getElementById('user-name-tag').innerText = (res.name || currentManager.name) + (res.isSuperAdmin ? " (總管理者)" : " (管理者)");
+                currentManager.unit = res.unit;
+                currentManager.isSuperAdmin = res.isSuperAdmin;
+
+                const roleBadge = res.isSuperAdmin ? " (最高管理者)" : ` (${res.unit} 管理者)`;
+                document.getElementById('user-name-tag').innerText = (res.name || currentManager.name) + roleBadge;
                 document.getElementById('user-profile-badge').classList.remove('hidden');
+                
+                // 設定員工管理單位的顯示與預設單位
+                document.getElementById('emp-unit-indicator').innerText = res.isSuperAdmin ? "所有單位" : res.unit;
+                document.getElementById('new-emp-unit').value = res.isSuperAdmin ? "" : res.unit;
+                if (!res.isSuperAdmin) {
+                    document.getElementById('new-emp-unit').setAttribute("readonly", true);
+                } else {
+                    document.getElementById('new-emp-unit').removeAttribute("readonly");
+                }
+
                 showSingleView('view-dashboard');
                 await loadProjectOptions();
                 await loadSchedules();
@@ -397,11 +396,11 @@
         }
     }
 
-    // 6. 管理者申請
+    // 提交申請（自動在試算表建立工作表）
     async function submitManagerApplication() {
         const name = document.getElementById('apply-name').value.trim();
         const unit = document.getElementById('apply-unit').value.trim();
-        if (!name || !unit) return alert("請填寫姓名與所屬單位！");
+        if (!name || !unit) return alert("請完整填寫姓名與單位（活動）名稱！");
 
         showLoading(true);
         const resp = await fetch(GAS_URL, {
@@ -424,7 +423,6 @@
         }
     }
 
-    // 7. QR-Code 排程自動輪動與單位區隔邏輯
     function toggleScheduleMode(enabled) {
         const manualBtn = document.getElementById('btn-manual-gen');
         const manualType = document.getElementById('manual-type-wrapper');
@@ -435,15 +433,15 @@
             manualBtn.classList.add('hidden');
             manualType.classList.add('hidden');
             banner.classList.remove('hidden');
-            label.innerText = "指定排程單位 (可指定或選全部)";
+            label.innerText = currentManager.isSuperAdmin ? "指定排程單位" : "負責單位";
             evaluateSchedule();
-            scheduleIntervalTimer = setInterval(evaluateSchedule, 10000); // 每 10 秒比對
+            scheduleIntervalTimer = setInterval(evaluateSchedule, 10000);
         } else {
             clearInterval(scheduleIntervalTimer);
             manualBtn.classList.remove('hidden');
             manualType.classList.remove('hidden');
             banner.classList.add('hidden');
-            label.innerText = "指定打卡項目 (單位)";
+            label.innerText = "負責打卡項目 (單位)";
         }
     }
 
@@ -456,16 +454,14 @@
         }
     }
 
-    // 自動排程時段即時比對（修正時間與星期解析）
     function evaluateSchedule() {
         const now = new Date();
-        const currentDay = now.getDay() === 0 ? 7 : now.getDay(); // 1~7
+        const currentDay = now.getDay() === 0 ? 7 : now.getDay();
         const currentHM = ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
         const selectedProject = document.getElementById('gen-project-list').value;
 
         let activeSlot = null;
         for (let item of activeSchedules) {
-            // 單位區隔：如果選擇了特定單位，僅比對該單位；選「全部單位」則不限
             if (selectedProject !== "ALL" && item.project !== selectedProject) {
                 continue;
             }
@@ -494,7 +490,7 @@
     function manualRefreshQR() {
         const project = document.getElementById('gen-project-list').value;
         const type = document.getElementById('gen-type-list').value;
-        if (!project || project === "ALL") return alert("手動生成請先選擇具體的打卡項目！");
+        if (!project || project === "ALL") return alert("請先選取具體的打卡項目！");
 
         const slotId = "MANUAL_" + Math.floor(Date.now() / 1000);
         renderQRCode(project, type, slotId);
@@ -515,14 +511,17 @@
         document.getElementById('qr-modal').style.display = open ? 'flex' : 'none';
     }
 
-    // 8. 員工名單維護
+    // 載入所屬單位的員工名冊
     async function loadEmployeeList() {
         const tbody = document.getElementById('emp-table-body');
-        const resp = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getEmployeeList' }) });
+        const resp = await fetch(GAS_URL, { 
+            method: 'POST', 
+            body: JSON.stringify({ action: 'getEmployeeList', email: currentManager.email }) 
+        });
         const res = await resp.json();
 
         if (!res.employees || res.employees.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-3 text-gray-400">尚無核准名冊，請新增員工</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-3 text-gray-400">目前尚無名單，請新增員工</td></tr>`;
             return;
         }
 
@@ -530,10 +529,10 @@
             <tr class="border-b">
                 <td class="p-2">${emp.email}</td>
                 <td class="p-2 font-bold">${emp.name}</td>
-                <td class="p-2 text-gray-500">${emp.unit || "不限"}</td>
+                <td class="p-2 text-indigo-700 font-bold">${emp.unit || "不限"}</td>
                 <td class="p-2"><span class="px-2 py-0.5 rounded text-xs ${emp.status==='已核准'?'bg-green-100 text-green-700':'bg-amber-100 text-amber-700'}">${emp.status}</span></td>
                 <td class="p-2">
-                    <button onclick="deleteEmp('${emp.email}')" class="text-red-500">刪除</button>
+                    <button onclick="deleteEmp('${emp.email}')" class="text-red-500 font-bold">刪除</button>
                 </td>
             </tr>
         `).join('');
@@ -541,39 +540,61 @@
 
     async function addNewEmployee() {
         const email = document.getElementById('new-emp-email').value.trim();
-        const name = document.getElementById('new-emp-name').value.trim();
-        const unit = document.getElementById('new-emp-unit').value.trim();
+        const name  = document.getElementById('new-emp-name').value.trim();
+        const unit  = document.getElementById('new-emp-unit').value.trim();
         if (!email || !name) return alert("請輸入員工 Email 與姓名！");
 
         await fetch(GAS_URL, {
             method: 'POST',
-            body: JSON.stringify({ action: 'saveEmployee', email, name, unit, status: '已核准' })
+            body: JSON.stringify({ 
+                action: 'saveEmployee', 
+                email, 
+                name, 
+                unit, 
+                status: '已核准',
+                managerEmail: currentManager.email 
+            })
         });
         document.getElementById('new-emp-email').value = "";
         document.getElementById('new-emp-name').value = "";
-        document.getElementById('new-emp-unit').value = "";
         loadEmployeeList();
     }
 
     async function deleteEmp(email) {
         if (!confirm(`確定要刪除員工：${email} 嗎？`)) return;
-        await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'deleteEmployee', email }) });
+        const resp = await fetch(GAS_URL, { 
+            method: 'POST', 
+            body: JSON.stringify({ 
+                action: 'deleteEmployee', 
+                email, 
+                managerEmail: currentManager.email 
+            }) 
+        });
+        const res = await resp.json();
+        if (!res.success) alert(res.message);
         loadEmployeeList();
     }
 
-    // 9. 查詢打卡紀錄
+    // 查詢打卡紀錄（僅限所屬單位）
     async function executeRecordsQuery() {
         const project = document.getElementById('query-project-list').value;
-        const date = document.getElementById('query-date').value;
-        const type = document.getElementById('query-type').value;
+        const date    = document.getElementById('query-date').value;
+        const type    = document.getElementById('query-type').value;
         const keyword = document.getElementById('query-keyword').value.trim();
-        const tbody = document.getElementById('query-table-body');
+        const tbody   = document.getElementById('query-table-body');
 
         tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-gray-400">查詢中...</td></tr>`;
 
         const resp = await fetch(GAS_URL, {
             method: 'POST',
-            body: JSON.stringify({ action: 'queryData', project, date, type, keyword })
+            body: JSON.stringify({ 
+                action: 'queryData', 
+                project, 
+                date, 
+                type, 
+                keyword, 
+                email: currentManager.email 
+            })
         });
         const res = await resp.json();
 
@@ -588,26 +609,33 @@
                 </tr>
             `).join('');
         } else {
-            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-gray-400">查無打卡紀錄</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-gray-400">查無【${res.queryProject || project}】打卡紀錄</td></tr>`;
         }
     }
 
-    // 10. 輔助函數
+    // 載入所屬單位選項
     async function loadProjectOptions() {
-        const resp = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getProjectList' }) });
+        const resp = await fetch(GAS_URL, { 
+            method: 'POST', 
+            body: JSON.stringify({ action: 'getProjectList', email: currentManager.email }) 
+        });
         const res = await resp.json();
         const projects = res.projects || [];
         
-        let genOpts = `<option value="ALL">全部單位 (自動輪播)</option>`;
+        let genOpts = "";
+        if (res.isSuperAdmin) {
+            genOpts += `<option value="ALL">全部單位 (自動輪播)</option>`;
+        }
         genOpts += projects.map(p => `<option value="${p}">${p}</option>`).join('');
         document.getElementById('gen-project-list').innerHTML = genOpts;
-
-        const queryOpts = projects.map(p => `<option value="${p}">${p}</option>`).join('');
-        document.getElementById('query-project-list').innerHTML = queryOpts;
+        document.getElementById('query-project-list').innerHTML = projects.map(p => `<option value="${p}">${p}</option>`).join('');
     }
 
     async function loadSchedules() {
-        const resp = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getSchedules' }) });
+        const resp = await fetch(GAS_URL, { 
+            method: 'POST', 
+            body: JSON.stringify({ action: 'getSchedules', email: currentManager.email }) 
+        });
         const res = await resp.json();
         activeSchedules = res.schedules || [];
     }
@@ -632,7 +660,7 @@
     }
 
     function handleSignOut() {
-        currentManager = { email: "", name: "", sub: "" };
+        currentManager = { email: "", name: "", sub: "", unit: "", isSuperAdmin: false };
         if (scheduleIntervalTimer) clearInterval(scheduleIntervalTimer);
         document.getElementById('user-profile-badge').classList.add('hidden');
         showSingleView('view-auth-gate');
