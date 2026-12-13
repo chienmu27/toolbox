@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>打卡管理系統</title>
+    <title>智慧打卡管理系統</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Identity Services (OAuth 2.0) -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         :root { --primary-color: #3b288c; --bg-color: #f4f5f8; }
         body { font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; background-color: var(--bg-color); min-height: 100vh; }
-        .main-container { width: 95%; max-width: 760px; margin: 25px auto; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); padding: 24px; position: relative; }
+        .main-container { width: 95%; max-width: 800px; margin: 25px auto; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); padding: 24px; position: relative; }
         .main-btn { background-color: var(--primary-color); color: #fff; width: 100%; padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; border: none; }
         .main-btn:hover { opacity: 0.92; }
         .tab-btn { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-weight: bold; color: #555; border-bottom: 3px solid transparent; transition: 0.2s; }
@@ -26,7 +26,7 @@
     <!-- 頂部資訊列 -->
     <div class="flex justify-between items-center pb-4 mb-4 border-b">
         <div>
-            <h1 class="text-xl font-bold text-gray-800">打卡管理系統</h1>
+            <h1 class="text-xl font-bold text-gray-800">智慧打卡管理系統</h1>
             <p id="sub-header-msg" class="text-xs text-gray-500">Google OAuth 2.0 官方安全認證</p>
         </div>
         <div id="user-profile-badge" class="hidden flex items-center gap-3">
@@ -39,14 +39,14 @@
     <div id="view-auth-gate" class="text-center py-10">
         <div class="w-16 h-16 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">🔐</div>
         <h2 class="text-2xl font-bold text-gray-800 mb-2">管理者驗證登入</h2>
-        <p class="text-sm text-gray-500 mb-6 max-w-sm mx-auto">本後台供單位管理者登入。登入後僅可管理您專屬單位的打卡資訊：</p>
+        <p class="text-sm text-gray-500 mb-6 max-w-sm mx-auto">本後台供單位管理者登入。請使用 Google 帳號授權以繼續：</p>
         <div class="flex justify-center mb-6">
             <div id="g_id_manager_signin"></div>
         </div>
-        <p class="text-xs text-gray-400">最高管理者：chienmu@dhips.ttct.edu.tw (可管理所有單位)</p>
+        <p class="text-xs text-gray-400">最高管理者：chienmu@dhips.ttct.edu.tw</p>
     </div>
 
-    <!-- 2. 管理者申請授權畫面 (【優化 2】：輸入單位/活動名稱，自動建立工作表) -->
+    <!-- 2. 管理者申請授權畫面 -->
     <div id="view-apply" class="hidden py-6">
         <div class="bg-amber-50 border-l-4 border-amber-500 p-4 mb-5 rounded">
             <h3 class="text-amber-800 font-bold">尚未獲得管理授權</h3>
@@ -55,9 +55,9 @@
         <label class="block text-xs font-bold text-gray-600">Google 信箱</label>
         <input type="email" id="apply-email" class="data-input bg-gray-100" readonly>
         <label class="block text-xs font-bold text-gray-600">姓名</label>
-        <input type="text" id="apply-name" class="data-input" placeholder="請輸入您的真實姓名">
+        <input type="text" id="apply-name" class="data-input" placeholder="請輸入姓名">
         <label class="block text-xs font-bold text-indigo-700">單位或活動名稱 (重要：將自動以此名稱建立打卡工作表)</label>
-        <input type="text" id="apply-unit" class="data-input border-indigo-300" placeholder="例如：圖書館、行政處、校慶活動">
+        <input type="text" id="apply-unit" class="data-input border-indigo-300" placeholder="例如：圖書館、行政處、教務處">
         <button onclick="submitManagerApplication()" class="main-btn mt-2">送出申請並自動建立工作表</button>
         <button onclick="handleSignOut()" class="w-full text-center text-xs text-gray-500 mt-3 py-2">切換其他帳號</button>
     </div>
@@ -74,17 +74,17 @@
     <div id="view-dashboard" class="hidden">
         <div class="flex border-b mb-5 text-sm">
             <div id="tab-nav-qr" class="tab-btn active" onclick="switchMainTab('qr')">📲 QR-Code 打卡</div>
-            <div id="tab-nav-emp" class="tab-btn" onclick="switchMainTab('emp')">👥 員工名單管理</div>
+            <div id="tab-nav-sched" class="tab-btn" onclick="switchMainTab('sched')">⏰ 排程設定</div>
+            <div id="tab-nav-emp" class="tab-btn" onclick="switchMainTab('emp')">👥 員工名單</div>
             <div id="tab-nav-query" class="tab-btn" onclick="switchMainTab('query')">📋 查詢紀錄</div>
         </div>
 
         <!-- 子分頁 A: 動態 QR-Code -->
         <div id="sub-view-qr">
-            <!-- 排程模式切換 -->
             <div class="bg-indigo-50 border border-indigo-100 rounded-lg p-3 mb-4 flex items-center justify-between">
                 <div>
                     <span class="font-bold text-indigo-900 text-sm">自動排程時段切換模式</span>
-                    <p class="text-xs text-indigo-600">依據試算表「排程設定」自動開放時段並產生 QR-Code</p>
+                    <p class="text-xs text-indigo-600">依據排程自動開放時段並產生 QR-Code，逾時自動隱藏並關閉</p>
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                     <input type="checkbox" id="schedule-auto-toggle" class="sr-only peer" onchange="toggleScheduleMode(this.checked)">
@@ -92,10 +92,9 @@
                 </label>
             </div>
 
-            <!-- 控制參數 (【優化 1】：單位管理者僅能選擇自己負責的單位) -->
             <div class="grid grid-cols-2 gap-3 mb-3">
                 <div>
-                    <label class="text-xs font-bold text-gray-600" id="project-select-label">負責打卡項目 (單位)</label>
+                    <label class="text-xs font-bold text-gray-600" id="project-select-label">打卡項目 (單位)</label>
                     <select id="gen-project-list" class="data-input" onchange="onProjectChange()"></select>
                 </div>
                 <div id="manual-type-wrapper">
@@ -115,15 +114,92 @@
             <div id="qr-result-box" class="hidden text-center mt-6 p-6 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50">
                 <span id="qr-slot-badge" class="inline-block text-xs font-bold text-indigo-800 bg-indigo-100 px-3 py-1 rounded-full mb-3"></span>
                 <img id="qr-img" class="mx-auto border-4 border-white shadow-md rounded-lg w-52 cursor-zoom-in" onclick="openQRModal(true)">
-                <p class="text-xs text-gray-400 mt-2">點擊 QR-Code 放大圖片</p>
-                <p class="text-xs text-red-500 font-bold mt-1">※ 員工需使用 Google 帳號授權，同一時段限簽一次</p>
+                <p class="text-xs text-gray-400 mt-2">點擊圖片可放大，時段截止時將自動關閉並隱藏</p>
+                <p class="text-xs text-red-500 font-bold mt-1">※ 嚴格時段限制：超過排程時間系統將自動拒絕簽到</p>
             </div>
         </div>
 
-        <!-- 子分頁 B: 員工名單管理 (【優化 1】：單位管理者僅管理該單位員工) -->
+        <!-- 子分頁 B: 網頁端排程管理 (免在試算表設定) -->
+        <div id="sub-view-sched" class="hidden">
+            <div class="bg-gray-50 border p-4 rounded-xl mb-4">
+                <h3 class="font-bold text-sm text-indigo-900 mb-2" id="sched-form-title">➕ 新增 / 編輯排程時段</h3>
+                <input type="hidden" id="sched-row-index" value="">
+                
+                <div class="grid grid-cols-2 gap-3 mb-2">
+                    <div>
+                        <label class="text-xs font-bold text-gray-600">負責單位 (項目)</label>
+                        <input type="text" id="sched-unit-input" class="data-input text-xs bg-gray-100" readonly>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-600">類型</label>
+                        <select id="sched-type-input" class="data-input text-xs">
+                            <option value="簽到">簽到</option>
+                            <option value="簽退">簽退</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="text-xs font-bold text-gray-600 block mb-1">開放星期</label>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <label><input type="checkbox" name="sched-day" value="1" checked> 週一</label>
+                        <label><input type="checkbox" name="sched-day" value="2" checked> 週二</label>
+                        <label><input type="checkbox" name="sched-day" value="3" checked> 週三</label>
+                        <label><input type="checkbox" name="sched-day" value="4" checked> 週四</label>
+                        <label><input type="checkbox" name="sched-day" value="5" checked> 週五</label>
+                        <label><input type="checkbox" name="sched-day" value="6"> 週六</label>
+                        <label><input type="checkbox" name="sched-day" value="7"> 週日</label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 mb-2">
+                    <div>
+                        <label class="text-xs font-bold text-gray-600">開始時間</label>
+                        <input type="time" id="sched-start-input" class="data-input text-xs">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-600">結束時間 (逾時禁止打卡)</label>
+                        <input type="time" id="sched-end-input" class="data-input text-xs">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-600">排程狀態</label>
+                        <select id="sched-status-input" class="data-input text-xs">
+                            <option value="啟用">啟用</option>
+                            <option value="停用">停用</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 mt-3">
+                    <button onclick="saveScheduleFromWeb()" class="main-btn text-xs py-2.5">儲存排程時段</button>
+                    <button onclick="resetScheduleForm()" class="bg-gray-200 text-gray-700 px-4 rounded-lg text-xs font-bold">重設</button>
+                </div>
+            </div>
+
+            <!-- 排程清單表格 -->
+            <div class="overflow-x-auto max-h-80 border rounded-lg">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="bg-gray-100 text-gray-700 sticky top-0">
+                        <tr>
+                            <th class="p-2 border">單位</th>
+                            <th class="p-2 border">星期</th>
+                            <th class="p-2 border">類型</th>
+                            <th class="p-2 border">時段範圍</th>
+                            <th class="p-2 border">狀態</th>
+                            <th class="p-2 border">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sched-table-body">
+                        <tr><td colspan="6" class="text-center p-4 text-gray-400">載入排程中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 子分頁 C: 員工名單管理 -->
         <div id="sub-view-emp" class="hidden">
             <div class="bg-gray-50 border p-3 rounded-lg mb-4 text-xs text-gray-600">
-                <b>單位名冊管理：</b> 您目前負責管理 <span id="emp-unit-indicator" class="font-bold text-indigo-700"></span> 的員工名單。僅有狀態為 <span class="text-green-600 font-bold">「已核准」</span> 且符合該單位的員工方可掃碼打卡。
+                <b>單位名冊管理：</b> 您目前管理 <span id="emp-unit-indicator" class="font-bold text-indigo-700"></span> 的名冊。
             </div>
             
             <div class="grid grid-cols-4 gap-2 mb-3">
@@ -133,7 +209,7 @@
                 <button onclick="addNewEmployee()" class="main-btn text-xs">新增核准員工</button>
             </div>
 
-            <div class="overflow-x-auto max-h-96 border rounded-lg">
+            <div class="overflow-x-auto max-h-80 border rounded-lg">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead class="bg-gray-100 text-gray-700 sticky top-0">
                         <tr>
@@ -151,7 +227,7 @@
             </div>
         </div>
 
-        <!-- 子分頁 C: 查詢紀錄 (【優化 1】：單位管理者僅能查詢自己單位的紀錄) -->
+        <!-- 子分頁 D: 查詢紀錄 (最新置頂) -->
         <div id="sub-view-query" class="hidden">
             <div class="grid grid-cols-3 gap-2 mb-2">
                 <div>
@@ -174,13 +250,13 @@
             <div class="mb-3">
                 <input type="text" id="query-keyword" placeholder="搜尋姓名或 Email (選填)" class="data-input text-xs">
             </div>
-            <button onclick="executeRecordsQuery()" class="main-btn text-xs">查詢紀錄 (最新在最上面)</button>
+            <button onclick="executeRecordsQuery()" class="main-btn text-xs">查詢紀錄 (最新資料排序在最上方)</button>
 
-            <div class="overflow-x-auto mt-4 max-h-96 border rounded-lg">
+            <div class="overflow-x-auto mt-4 max-h-80 border rounded-lg">
                 <table class="w-full text-left text-xs border-collapse" id="query-table">
                     <thead class="bg-gray-100 text-gray-700 sticky top-0">
                         <tr>
-                            <th class="p-2 border">時間</th>
+                            <th class="p-2 border">時間 (最新置頂)</th>
                             <th class="p-2 border">姓名</th>
                             <th class="p-2 border">類別</th>
                             <th class="p-2 border">帳號 (Email)</th>
@@ -209,11 +285,11 @@
                 <div class="flex justify-center mb-4">
                     <div id="g_id_employee_signin"></div>
                 </div>
-                <p class="text-xs text-gray-400">系統將自動比對核准名冊與單次簽到退規則</p>
+                <p class="text-xs text-gray-400">注意：超過排程時間系統將自動關閉並拒絕打卡</p>
             </div>
 
             <div id="emp-confirm-box" class="hidden">
-                <div class="w-14 h-14 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center mx-auto mb-3 text-xl font-bold">👤</div>
+                <div class="w-14 h-14 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center mx-auto mb-3 text-xl font-bold" id="emp-avatar">👤</div>
                 <h3 class="text-lg font-bold text-gray-800" id="emp-google-name"></h3>
                 <p class="text-xs text-gray-500 mb-5" id="emp-google-email"></p>
                 <button onclick="sendOAuthClockIn()" id="btn-confirm-clockin" class="main-btn py-3 text-base">確認送出簽到退</button>
@@ -226,7 +302,7 @@
         <div class="text-6xl mb-3">🎉</div>
         <h2 class="text-2xl font-bold text-green-600 mb-1" id="success-status-text">打卡成功</h2>
         <p class="text-gray-500 text-xs mt-2" id="success-time-text"></p>
-        <p class="text-gray-400 text-xs mt-1">紀錄已成功寫入打卡資料庫。</p>
+        <p class="text-gray-400 text-xs mt-1">紀錄已成功寫入打卡資料庫最上方。</p>
         <button onclick="location.href=window.location.origin+window.location.pathname" class="main-btn max-w-xs mx-auto mt-6">完成並關閉</button>
     </div>
 </div>
@@ -315,12 +391,13 @@
         }
     }
 
+    // 員工送出簽到退（超過時段將被後端直接攔截）
     async function sendOAuthClockIn() {
         if (!verifiedEmployeeGoogle || !urlClockinParams) return;
 
         const btn = document.getElementById('btn-confirm-clockin');
         btn.disabled = true;
-        btn.innerText = "驗證打卡資格中...";
+        btn.innerText = "驗證打卡資格與時效中...";
 
         try {
             const resp = await fetch(GAS_URL, {
@@ -351,7 +428,6 @@
         }
     }
 
-    // 驗證管理者身分與負責單位
     async function checkCurrentUserStatus() {
         showLoading(true);
         try {
@@ -370,14 +446,9 @@
                 document.getElementById('user-name-tag').innerText = (res.name || currentManager.name) + roleBadge;
                 document.getElementById('user-profile-badge').classList.remove('hidden');
                 
-                // 設定員工管理單位的顯示與預設單位
                 document.getElementById('emp-unit-indicator').innerText = res.isSuperAdmin ? "所有單位" : res.unit;
                 document.getElementById('new-emp-unit').value = res.isSuperAdmin ? "" : res.unit;
-                if (!res.isSuperAdmin) {
-                    document.getElementById('new-emp-unit').setAttribute("readonly", true);
-                } else {
-                    document.getElementById('new-emp-unit').removeAttribute("readonly");
-                }
+                document.getElementById('sched-unit-input').value = res.isSuperAdmin ? "全部單位" : res.unit;
 
                 showSingleView('view-dashboard');
                 await loadProjectOptions();
@@ -396,7 +467,6 @@
         }
     }
 
-    // 提交申請（自動在試算表建立工作表）
     async function submitManagerApplication() {
         const name = document.getElementById('apply-name').value.trim();
         const unit = document.getElementById('apply-unit').value.trim();
@@ -435,13 +505,13 @@
             banner.classList.remove('hidden');
             label.innerText = currentManager.isSuperAdmin ? "指定排程單位" : "負責單位";
             evaluateSchedule();
-            scheduleIntervalTimer = setInterval(evaluateSchedule, 10000);
+            scheduleIntervalTimer = setInterval(evaluateSchedule, 3000); // 縮短為 3 秒即時偵測
         } else {
             clearInterval(scheduleIntervalTimer);
             manualBtn.classList.remove('hidden');
             manualType.classList.remove('hidden');
             banner.classList.add('hidden');
-            label.innerText = "負責打卡項目 (單位)";
+            label.innerText = "打卡項目 (單位)";
         }
     }
 
@@ -454,6 +524,7 @@
         }
     }
 
+    // 即時檢查時段：逾時立即隱藏並關閉放大 QR-Code
     function evaluateSchedule() {
         const now = new Date();
         const currentDay = now.getDay() === 0 ? 7 : now.getDay();
@@ -462,9 +533,9 @@
 
         let activeSlot = null;
         for (let item of activeSchedules) {
-            if (selectedProject !== "ALL" && item.project !== selectedProject) {
-                continue;
-            }
+            if (selectedProject !== "ALL" && item.project !== selectedProject) continue;
+            if (item.status !== "啟用") continue;
+
             if (item.days.includes(currentDay)) {
                 if (currentHM >= item.startTime && currentHM <= item.endTime) {
                     activeSlot = item;
@@ -476,14 +547,15 @@
         const banner = document.getElementById('schedule-status-banner');
         if (activeSlot) {
             banner.className = "mb-4 p-3 rounded-lg text-xs font-bold text-center bg-green-50 text-green-700 border border-green-200";
-            banner.innerText = `● 排程時段生效中：【${activeSlot.project}】 ${activeSlot.type} (${activeSlot.startTime} ~ ${activeSlot.endTime})`;
+            banner.innerText = `● 排程生效中：【${activeSlot.project}】 ${activeSlot.type} (${activeSlot.startTime} ~ ${activeSlot.endTime})`;
             const slotId = `SLOT_${activeSlot.project}_${activeSlot.type}_${now.toISOString().slice(0,10)}_${activeSlot.startTime.replace(':','')}`;
             renderQRCode(activeSlot.project, activeSlot.type, slotId);
         } else {
             banner.className = "mb-4 p-3 rounded-lg text-xs font-bold text-center bg-gray-100 text-gray-500";
             const filterText = selectedProject === "ALL" ? "所有單位" : `【${selectedProject}】`;
-            banner.innerText = `目前非 ${filterText} 的排程時段 (目前時間: ${currentHM})，QR-Code 已自動隱藏。`;
+            banner.innerText = `目前非 ${filterText} 的排程開放時段 (目前時間: ${currentHM})，QR-Code 已自動隱藏。`;
             document.getElementById('qr-result-box').classList.add('hidden');
+            openQRModal(false); // 自動強制關閉放大的 QR 燈箱
         }
     }
 
@@ -511,7 +583,129 @@
         document.getElementById('qr-modal').style.display = open ? 'flex' : 'none';
     }
 
-    // 載入所屬單位的員工名冊
+    // ==========================================
+    // 網頁端排程管理模組 (免開試算表)
+    // ==========================================
+    async function loadSchedules() {
+        const tbody = document.getElementById('sched-table-body');
+        const resp = await fetch(GAS_URL, { 
+            method: 'POST', 
+            body: JSON.stringify({ action: 'getSchedules', email: currentManager.email }) 
+        });
+        const res = await resp.json();
+        activeSchedules = res.schedules || [];
+
+        if (activeSchedules.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center p-3 text-gray-400">目前尚無排程時段，請由上方表單新增</td></tr>`;
+            return;
+        }
+
+        const dayNames = {1:'一', 2:'二', 3:'三', 4:'四', 5:'五', 6:'六', 7:'日'};
+        tbody.innerHTML = activeSchedules.map(s => {
+            const daysLabel = s.days.map(d => dayNames[d] || d).join(',');
+            const statusClass = s.status === '啟用' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500';
+            return `
+                <tr class="border-b">
+                    <td class="p-2 font-bold">${s.project}</td>
+                    <td class="p-2">週${daysLabel}</td>
+                    <td class="p-2"><span class="px-2 py-0.5 rounded text-xs ${s.type==='簽到'?'bg-emerald-50 text-emerald-700 font-bold':'bg-amber-50 text-amber-700 font-bold'}">${s.type}</span></td>
+                    <td class="p-2 font-mono">${s.startTime} ~ ${s.endTime}</td>
+                    <td class="p-2"><span class="px-2 py-0.5 rounded text-xs ${statusClass}">${s.status}</span></td>
+                    <td class="p-2">
+                        <button onclick="editScheduleItem(${s.rowIndex})" class="text-indigo-600 font-bold mr-2">編輯</button>
+                        <button onclick="deleteScheduleItem(${s.rowIndex})" class="text-red-500 font-bold">刪除</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    async function saveScheduleFromWeb() {
+        const rowIndex = document.getElementById('sched-row-index').value;
+        const project = currentManager.isSuperAdmin ? document.getElementById('gen-project-list').value : currentManager.unit;
+        const type = document.getElementById('sched-type-input').value;
+        const startTime = document.getElementById('sched-start-input').value;
+        const endTime = document.getElementById('sched-end-input').value;
+        const status = document.getElementById('sched-status-input').value;
+
+        const dayCheckboxes = document.querySelectorAll('input[name="sched-day"]:checked');
+        const days = Array.from(dayCheckboxes).map(cb => cb.value).join(',');
+
+        if (!days) return alert("請至少勾選一個開放星期！");
+        if (!startTime || !endTime) return alert("請選擇開始與結束時間！");
+        if (startTime >= endTime) return alert("結束時間必須晚於開始時間！");
+
+        showLoading(true);
+        const resp = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'saveSchedule',
+                managerEmail: currentManager.email,
+                rowIndex: rowIndex,
+                project: project,
+                type: type,
+                days: days,
+                startTime: startTime,
+                endTime: endTime,
+                status: status
+            })
+        });
+        const res = await resp.json();
+        showLoading(false);
+
+        if (res.success) {
+            alert(res.message);
+            resetScheduleForm();
+            await loadSchedules();
+            if (document.getElementById('schedule-auto-toggle').checked) evaluateSchedule();
+        } else {
+            alert(res.message);
+        }
+    }
+
+    function editScheduleItem(rowIndex) {
+        const item = activeSchedules.find(s => s.rowIndex === rowIndex);
+        if (!item) return;
+
+        document.getElementById('sched-form-title').innerText = "✏️ 編輯排程時段";
+        document.getElementById('sched-row-index').value = item.rowIndex;
+        document.getElementById('sched-type-input').value = item.type;
+        document.getElementById('sched-start-input').value = item.startTime;
+        document.getElementById('sched-end-input').value = item.endTime;
+        document.getElementById('sched-status-input').value = item.status;
+
+        document.querySelectorAll('input[name="sched-day"]').forEach(cb => {
+            cb.checked = item.days.includes(parseInt(cb.value));
+        });
+        window.scrollTo({ top: 120, behavior: 'smooth' });
+    }
+
+    async function deleteScheduleItem(rowIndex) {
+        if (!confirm("確定要刪除此排程時段嗎？")) return;
+        showLoading(true);
+        const resp = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'deleteSchedule', managerEmail: currentManager.email, rowIndex: rowIndex })
+        });
+        const res = await resp.json();
+        showLoading(false);
+        alert(res.message);
+        await loadSchedules();
+        if (document.getElementById('schedule-auto-toggle').checked) evaluateSchedule();
+    }
+
+    function resetScheduleForm() {
+        document.getElementById('sched-form-title').innerText = "➕ 新增 / 編輯排程時段";
+        document.getElementById('sched-row-index').value = "";
+        document.getElementById('sched-start-input').value = "";
+        document.getElementById('sched-end-input').value = "";
+        document.getElementById('sched-status-input').value = "啟用";
+        document.querySelectorAll('input[name="sched-day"]').forEach((cb, idx) => cb.checked = idx < 5);
+    }
+
+    // ==========================================
+    // 員工名單模組
+    // ==========================================
     async function loadEmployeeList() {
         const tbody = document.getElementById('emp-table-body');
         const resp = await fetch(GAS_URL, { 
@@ -575,7 +769,9 @@
         loadEmployeeList();
     }
 
-    // 查詢打卡紀錄（僅限所屬單位）
+    // ==========================================
+    // 查詢紀錄模組 (最新在最上方)
+    // ==========================================
     async function executeRecordsQuery() {
         const project = document.getElementById('query-project-list').value;
         const date    = document.getElementById('query-date').value;
@@ -601,7 +797,7 @@
         if (res.success && res.data.length > 0) {
             tbody.innerHTML = res.data.map(row => `
                 <tr class="border-b hover:bg-gray-50">
-                    <td class="p-2 text-gray-600">${row.time}</td>
+                    <td class="p-2 text-indigo-900 font-bold font-mono">${row.time}</td>
                     <td class="p-2 font-bold">${row.name}</td>
                     <td class="p-2"><span class="px-2 py-0.5 rounded text-xs ${row.type==='簽到'?'bg-emerald-100 text-emerald-800 font-bold':'bg-amber-100 text-amber-800 font-bold'}">${row.type}</span></td>
                     <td class="p-2 text-gray-500">${row.email}</td>
@@ -613,7 +809,6 @@
         }
     }
 
-    // 載入所屬單位選項
     async function loadProjectOptions() {
         const resp = await fetch(GAS_URL, { 
             method: 'POST', 
@@ -631,21 +826,13 @@
         document.getElementById('query-project-list').innerHTML = projects.map(p => `<option value="${p}">${p}</option>`).join('');
     }
 
-    async function loadSchedules() {
-        const resp = await fetch(GAS_URL, { 
-            method: 'POST', 
-            body: JSON.stringify({ action: 'getSchedules', email: currentManager.email }) 
-        });
-        const res = await resp.json();
-        activeSchedules = res.schedules || [];
-    }
-
     function switchMainTab(tab) {
-        ['qr', 'emp', 'query'].forEach(t => {
+        ['qr', 'sched', 'emp', 'query'].forEach(t => {
             document.getElementById(`sub-view-${t}`).classList.toggle('hidden', t !== tab);
             document.getElementById(`tab-nav-${t}`).classList.toggle('active', t === tab);
         });
         if (tab === 'emp') loadEmployeeList();
+        if (tab === 'sched') loadSchedules();
     }
 
     function showSingleView(viewId) {
