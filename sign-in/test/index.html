@@ -9,7 +9,7 @@
     <style>
         :root { --brand-color: #2563eb; --brand-bg: #f8fafc; }
         body { font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; background-color: var(--brand-bg); min-height: 100vh; }
-        .canvas-container { border: 2px dashed #94a3b8; border-radius: 12px; background: #ffffff; touch-action: none; }
+        .canvas-container { border: 2px dashed #94a3b8; border-radius: 12px; background: #ffffff; touch-action: none; overflow: hidden; }
         .student-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; }
         .student-card:hover { transform: translateY(-2px); }
         .student-card.selected { border-color: #2563eb; background-color: #eff6ff; box-shadow: 0 4px 12px rgba(37,99,235,0.15); }
@@ -40,7 +40,7 @@
         </div>
     </div>
 
-    <!-- 模式導覽列 (登入後依權限切換) -->
+    <!-- 模式導覽列 -->
     <div id="admin-nav-bar" class="hidden flex border-b bg-slate-50 text-sm overflow-x-auto">
         <div id="nav-mode-student" class="tab-btn active" onclick="switchSystemMode('student')">📝 學生簽到退主頁</div>
         <div id="nav-mode-roster" class="tab-btn" onclick="switchSystemMode('roster')">👥 學生名冊管理</div>
@@ -49,9 +49,7 @@
         <div id="nav-mode-adminmgr" class="tab-btn hidden text-amber-700" onclick="switchSystemMode('adminmgr')">🔑 單位管理員設定</div>
     </div>
 
-    <!-- ======================================================== -->
     <!-- 1. 學生簽到退首頁 (主畫面) -->
-    <!-- ======================================================== -->
     <div id="view-student-main" class="p-5 sm:p-8">
         <div class="text-center bg-slate-50 border border-slate-200/80 rounded-2xl p-5 mb-6">
             <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-600 mb-1">--年--月--日</div>
@@ -67,7 +65,7 @@
             </div>
         </div>
 
-        <!-- 學生卡片選擇區 (含單位過濾選單) -->
+        <!-- 學生卡片選擇區 -->
         <div class="mb-6">
             <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
                 <label class="text-sm font-bold text-slate-700">步驟 1：請點選您的姓名卡片</label>
@@ -84,7 +82,7 @@
             </div>
         </div>
 
-        <!-- 手寫簽名板區塊 -->
+        <!-- 手寫簽名板區塊 (白底黑字優化) -->
         <div id="signature-section" class="border-t border-slate-200 pt-5">
             <div class="flex justify-between items-center mb-2">
                 <label class="text-sm font-bold text-slate-800">
@@ -95,8 +93,8 @@
                 </button>
             </div>
 
-            <div class="canvas-container relative mb-4">
-                <canvas id="sig-canvas" width="600" height="180" class="w-full h-44 rounded-xl cursor-crosshair"></canvas>
+            <div class="canvas-container relative mb-4 bg-white">
+                <canvas id="sig-canvas" width="600" height="180" class="w-full h-44 rounded-xl cursor-crosshair bg-white"></canvas>
                 <div id="canvas-hint" class="absolute inset-0 pointer-events-none flex items-center justify-center text-slate-300 text-sm font-bold select-none">
                     請在此方格內以手指或滑鼠手寫簽名
                 </div>
@@ -108,9 +106,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
-    <!-- 2. 後台：學生名冊管理 (單位隔離) -->
-    <!-- ======================================================== -->
+    <!-- 2. 後台：學生名冊管理 -->
     <div id="view-admin-roster" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-slate-800 mb-1">學生名冊新增與管理</h2>
         <p class="text-xs text-slate-500 mb-4">負責單位：<span id="roster-unit-desc" class="font-bold text-blue-700"></span></p>
@@ -155,9 +151,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
-    <!-- 3. 後台：學生請假登記管理 (單位隔離) -->
-    <!-- ======================================================== -->
+    <!-- 3. 後台：學生請假登記管理 -->
     <div id="view-admin-leave" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-slate-800 mb-1">學生請假登記管理</h2>
         <p class="text-xs text-slate-500 mb-4">負責單位：<span id="leave-unit-desc" class="font-bold text-blue-700"></span></p>
@@ -199,9 +193,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
-    <!-- 4. 後台：服務時數統計與簽到退查詢 (單位隔離) -->
-    <!-- ======================================================== -->
+    <!-- 4. 後台：服務時數統計與簽到退查詢 -->
     <div id="view-admin-report" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-slate-800 mb-1">服務學習時數統計與紀錄</h2>
         <p class="text-xs text-slate-500 mb-4">查詢範圍：<span id="report-unit-desc" class="font-bold text-blue-700"></span></p>
@@ -271,9 +263,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
     <!-- 5. 最高管理者專屬：單位管理員設定 -->
-    <!-- ======================================================== -->
     <div id="view-admin-adminmgr" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-amber-900 mb-1">🔑 單位管理員帳號設定 (最高管理者專屬)</h2>
         <p class="text-xs text-slate-500 mb-4">在此新增各單位負責人員之 Google 信箱與所屬單位。指派後該員登入即自動綁定該單位資料。</p>
@@ -333,11 +323,14 @@
     </div>
 </div>
 
-<!-- 簽名大圖檢視燈箱 -->
+<!-- 簽名大圖檢視燈箱 (白底黑字展示) -->
 <div id="sig-preview-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex flex-col items-center justify-center p-4">
-    <div class="bg-white p-4 rounded-2xl shadow-2xl max-w-md w-full text-center">
-        <h4 class="font-bold text-slate-800 text-sm mb-2">手寫簽名檢視</h4>
-        <img id="sig-large-img" class="w-full h-auto border rounded-xl bg-slate-50 mb-3">
+    <div class="bg-white p-5 rounded-2xl shadow-2xl max-w-md w-full text-center">
+        <h4 class="font-bold text-slate-800 text-sm mb-3">手寫簽名檢視 (白底黑字)</h4>
+        <!-- 圖片容器設定純白背景 -->
+        <div class="bg-white border rounded-xl p-2 mb-4 flex items-center justify-center min-h-[140px]">
+            <img id="sig-large-img" class="max-h-48 max-w-full object-contain">
+        </div>
         <div class="flex justify-center gap-3">
             <a id="sig-open-drive-btn" target="_blank" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition">
                 在 Google 雲端開啟原圖
@@ -356,7 +349,6 @@
     const GAS_URL = "https://script.google.com/macros/s/AKfycbzgw7nZLq9BilLZdJs6OpqCQg7x1jSaYZdMNeoaMhA1N9wnHOqEkElwPTIuAcjPGeIT/exec"; 
     const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com"; 
 
-    // 全域身分狀態
     let currentAdmin = { email: "", name: "", unit: "", isSuperAdmin: false };
     let currentSignType = "簽到";
     let selectedStudent = null;
@@ -393,11 +385,23 @@
         }, 1000);
     }
 
+    // 【核心優化】：手寫板底色填滿純白，筆觸設定純黑
+    function fillCanvasWhite() {
+        if (!ctx || !canvas) return;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
     function initSignatureCanvas() {
         canvas = document.getElementById('sig-canvas');
         ctx = canvas.getContext('2d');
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3;
+        
+        // 1. 初始化底色為實心純白色（避免透明背景在 Drive 縮圖中轉為黑色）
+        fillCanvasWhite();
+
+        // 2. 筆觸設定為清晰純黑色
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 3.5;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
@@ -412,7 +416,7 @@
         }
 
         function startDraw(e) {
-            if (!selectedStudent) return alert("請先點選您的姓名卡片！");
+            if (!selectedStudent) return alert("請先在上方點擊您的姓名卡片！");
             isDrawing = true;
             hasDrawn = true;
             document.getElementById('canvas-hint').style.display = 'none';
@@ -443,7 +447,8 @@
     }
 
     function clearSignatureCanvas() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 清除時重新填回純白色
+        fillCanvasWhite();
         hasDrawn = false;
         document.getElementById('canvas-hint').style.display = 'flex';
     }
@@ -460,7 +465,6 @@
                 todayLeaveList = res.todayLeaves;
                 allUnitsList = res.unitsList || [];
 
-                // 填充主頁單位篩選器
                 const filterSelect = document.getElementById('main-unit-filter');
                 filterSelect.innerHTML = `<option value="ALL">全部單位</option>` + 
                     allUnitsList.map(u => `<option value="${u}">${u}</option>`).join('');
@@ -541,6 +545,7 @@
         submitBtn.disabled = true;
         submitBtn.innerText = "簽名上傳與紀錄中...";
 
+        // 匯出具備純白背景的 PNG 圖片
         const signatureBase64 = canvas.toDataURL("image/png");
 
         try {
@@ -612,27 +617,23 @@
 
                 toggleAdminModal(false);
 
-                // 更新頂部身分徽章
                 const roleBadge = res.isSuperAdmin ? " (最高管理者)" : ` (${res.unit} 管理員)`;
                 document.getElementById('admin-role-tag').innerText = res.name + roleBadge;
                 document.getElementById('admin-entrance-btn').classList.add('hidden');
                 document.getElementById('admin-logged-badge').classList.remove('hidden');
                 document.getElementById('admin-nav-bar').classList.remove('hidden');
 
-                // 最高管理者解鎖「單位管理員設定」
                 if (res.isSuperAdmin) {
                     document.getElementById('nav-mode-adminmgr').classList.remove('hidden');
                 } else {
                     document.getElementById('nav-mode-adminmgr').classList.add('hidden');
                 }
 
-                // 設定介面中的負責單位提示文字
                 const unitDescText = res.isSuperAdmin ? "全校所有單位" : res.unit;
                 document.getElementById('roster-unit-desc').innerText = unitDescText;
                 document.getElementById('leave-unit-desc').innerText = unitDescText;
                 document.getElementById('report-unit-desc').innerText = unitDescText;
 
-                // 鎖定學生新增表單的單位
                 document.getElementById('new-stu-unit').value = res.isSuperAdmin ? "" : res.unit;
                 if (res.isSuperAdmin) {
                     document.getElementById('new-stu-unit').removeAttribute('readonly');
@@ -676,67 +677,7 @@
         if (mode === 'student') loadSystemInitialData();
     }
 
-    // ==========================================
-    // 最高管理者：單位管理員維護
-    // ==========================================
-    async function loadAdminMgrTable() {
-        const tbody = document.getElementById('adminmgr-table-body');
-        const resp = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'getAdminList', adminEmail: currentAdmin.email })
-        });
-        const res = await resp.json();
-        if (res.success && res.admins.length) {
-            tbody.innerHTML = res.admins.map(a => `
-                <tr class="border-b hover:bg-slate-50">
-                    <td class="p-3 font-mono">${a.email}</td>
-                    <td class="p-3 font-bold">${a.name}</td>
-                    <td class="p-3 font-bold text-blue-700">${a.unit}</td>
-                    <td class="p-3 text-slate-400 font-mono">${a.time}</td>
-                    <td class="p-3">
-                        <button onclick="deleteAdmin('${a.email}')" class="text-red-500 font-bold hover:underline">移除授權</button>
-                    </td>
-                </tr>
-            `).join('');
-        } else {
-            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-slate-400">目前尚無指派其他管理員</td></tr>`;
-        }
-    }
-
-    async function submitNewUnitAdmin() {
-        const email = document.getElementById('new-admin-email').value.trim();
-        const name = document.getElementById('new-admin-name').value.trim();
-        const unit = document.getElementById('new-admin-unit').value.trim();
-        if (!email || !name || !unit) return alert("請完整填寫信箱、姓名與負責單位！");
-
-        const resp = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'addAdmin', adminEmail: currentAdmin.email, email, name, unit })
-        });
-        const res = await resp.json();
-        alert(res.message);
-        if (res.success) {
-            document.getElementById('new-admin-email').value = "";
-            document.getElementById('new-admin-name').value = "";
-            document.getElementById('new-admin-unit').value = "";
-            loadAdminMgrTable();
-        }
-    }
-
-    async function deleteAdmin(email) {
-        if (!confirm(`確定要撤銷管理員【${email}】的權限嗎？`)) return;
-        const resp = await fetch(GAS_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'deleteAdmin', adminEmail: currentAdmin.email, email })
-        });
-        const res = await resp.json();
-        alert(res.message);
-        loadAdminMgrTable();
-    }
-
-    // ==========================================
-    // 學生名冊管理 (單位隔離)
-    // ==========================================
+    // 名冊管理
     async function loadRosterTable() {
         const tbody = document.getElementById('roster-table-body');
         const resp = await fetch(GAS_URL, {
@@ -757,12 +698,10 @@
                 </tr>
             `).join('');
 
-            // 同步更新請假與統計選單 (僅包含自己單位的學生)
             const opts = res.students.map(s => `<option value="${s.name}">${s.name} (${s.unit})</option>`).join('');
             document.getElementById('leave-stu-select').innerHTML = opts;
             document.getElementById('report-stu-select').innerHTML = `<option value="">全體學生</option>` + opts;
 
-            // 若為最高管理者，填入單位篩選選單
             if (currentAdmin.isSuperAdmin) {
                 const uSet = new Set(res.students.map(s => s.unit));
                 document.getElementById('report-unit-select').innerHTML = `<option value="ALL">全部單位</option>` + 
@@ -805,9 +744,7 @@
         loadSystemInitialData();
     }
 
-    // ==========================================
-    // 請假登記模組 (單位隔離)
-    // ==========================================
+    // 請假管理
     async function loadLeaveTable() {
         const tbody = document.getElementById('leave-table-body');
         const resp = await fetch(GAS_URL, {
@@ -861,9 +798,7 @@
         loadSystemInitialData();
     }
 
-    // ==========================================
-    // 服務時數統計模組 (單位隔離)
-    // ==========================================
+    // 服務時數統計與手寫簽名檢視
     async function queryServiceHoursReport() {
         const startDate = document.getElementById('report-start-date').value;
         const endDate = document.getElementById('report-end-date').value;
@@ -939,6 +874,7 @@
         }
     }
 
+    // 簽名放大預覽
     function openSigPreview(thumbSrc, fullSrc) {
         document.getElementById('sig-large-img').src = thumbSrc;
         const driveBtn = document.getElementById('sig-open-drive-btn');
@@ -953,6 +889,62 @@
 
     function closeSigPreview() {
         document.getElementById('sig-preview-modal').classList.add('hidden');
+    }
+
+    // 管理員設定
+    async function loadAdminMgrTable() {
+        const tbody = document.getElementById('adminmgr-table-body');
+        const resp = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'getAdminList', adminEmail: currentAdmin.email })
+        });
+        const res = await resp.json();
+        if (res.success && res.admins.length) {
+            tbody.innerHTML = res.admins.map(a => `
+                <tr class="border-b hover:bg-slate-50">
+                    <td class="p-3 font-mono">${a.email}</td>
+                    <td class="p-3 font-bold">${a.name}</td>
+                    <td class="p-3 font-bold text-blue-700">${a.unit}</td>
+                    <td class="p-3 text-slate-400 font-mono">${a.time}</td>
+                    <td class="p-3">
+                        <button onclick="deleteAdmin('${a.email}')" class="text-red-500 font-bold hover:underline">移除授權</button>
+                    </td>
+                </tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-slate-400">目前尚無指派其他管理員</td></tr>`;
+        }
+    }
+
+    async function submitNewUnitAdmin() {
+        const email = document.getElementById('new-admin-email').value.trim();
+        const name = document.getElementById('new-admin-name').value.trim();
+        const unit = document.getElementById('new-admin-unit').value.trim();
+        if (!email || !name || !unit) return alert("請完整填寫信箱、姓名與負責單位！");
+
+        const resp = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'addAdmin', adminEmail: currentAdmin.email, email, name, unit })
+        });
+        const res = await resp.json();
+        alert(res.message);
+        if (res.success) {
+            document.getElementById('new-admin-email').value = "";
+            document.getElementById('new-admin-name').value = "";
+            document.getElementById('new-admin-unit').value = "";
+            loadAdminMgrTable();
+        }
+    }
+
+    async function deleteAdmin(email) {
+        if (!confirm(`確定要撤銷管理員【${email}】的權限嗎？`)) return;
+        const resp = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'deleteAdmin', adminEmail: currentAdmin.email, email })
+        });
+        const res = await resp.json();
+        alert(res.message);
+        loadAdminMgrTable();
     }
 </script>
 </body>
