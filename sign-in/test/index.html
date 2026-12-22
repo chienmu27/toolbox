@@ -82,7 +82,7 @@
             </div>
         </div>
 
-        <!-- 手寫簽名板區塊 (白底黑字優化) -->
+        <!-- 手寫簽名板區塊 -->
         <div id="signature-section" class="border-t border-slate-200 pt-5">
             <div class="flex justify-between items-center mb-2">
                 <label class="text-sm font-bold text-slate-800">
@@ -160,7 +160,7 @@
             <h3 class="text-xs font-bold text-slate-700 mb-2">🗓️ 登記請假日期</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                    <label class="text-xs text-slate-500">選擇學生姓名 (僅限所屬單位)</label>
+                    <label class="text-xs text-slate-500">選擇學生姓名</label>
                     <select id="leave-stu-select" class="input-base text-sm"></select>
                 </div>
                 <div>
@@ -323,13 +323,12 @@
     </div>
 </div>
 
-<!-- 簽名大圖檢視燈箱 (白底黑字展示) -->
+<!-- 簽名大圖檢視燈箱 (白底黑字) -->
 <div id="sig-preview-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex flex-col items-center justify-center p-4">
     <div class="bg-white p-5 rounded-2xl shadow-2xl max-w-md w-full text-center">
         <h4 class="font-bold text-slate-800 text-sm mb-3">手寫簽名檢視 (白底黑字)</h4>
-        <!-- 圖片容器設定純白背景 -->
-        <div class="bg-white border rounded-xl p-2 mb-4 flex items-center justify-center min-h-[140px]">
-            <img id="sig-large-img" class="max-h-48 max-w-full object-contain">
+        <div class="bg-white border-2 border-slate-200 rounded-xl p-2 mb-4 flex items-center justify-center min-h-[140px] shadow-inner">
+            <img id="sig-large-img" class="max-h-48 max-w-full object-contain bg-white">
         </div>
         <div class="flex justify-center gap-3">
             <a id="sig-open-drive-btn" target="_blank" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition">
@@ -356,7 +355,6 @@
     let todayLeaveList = [];
     let allUnitsList = [];
 
-    // Canvas 簽名控制
     let canvas, ctx;
     let isDrawing = false;
     let hasDrawn = false;
@@ -385,7 +383,6 @@
         }, 1000);
     }
 
-    // 【核心優化】：手寫板底色填滿純白，筆觸設定純黑
     function fillCanvasWhite() {
         if (!ctx || !canvas) return;
         ctx.fillStyle = "#ffffff";
@@ -396,12 +393,11 @@
         canvas = document.getElementById('sig-canvas');
         ctx = canvas.getContext('2d');
         
-        // 1. 初始化底色為實心純白色（避免透明背景在 Drive 縮圖中轉為黑色）
         fillCanvasWhite();
 
-        // 2. 筆觸設定為清晰純黑色
+        // 純黑濃郁筆觸
         ctx.strokeStyle = "#000000";
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 4.0;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
@@ -447,10 +443,29 @@
     }
 
     function clearSignatureCanvas() {
-        // 清除時重新填回純白色
         fillCanvasWhite();
         hasDrawn = false;
         document.getElementById('canvas-hint').style.display = 'flex';
+    }
+
+    // =========================================================================
+    // 【核心修復關鍵函式】：離線畫布實心複合，強制匯出為 JPG (絕無透明黑底可能)
+    // =========================================================================
+    function exportSignatureAsSolidWhiteJpeg() {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = canvas.width;
+        offCanvas.height = canvas.height;
+        const offCtx = offCanvas.getContext('2d');
+
+        // 1. 強制鋪滿 100% 不透光的純白實心矩形 (RGB: 255, 255, 255)
+        offCtx.fillStyle = '#ffffff';
+        offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+        // 2. 將使用者的手寫筆跡精準繪製於白底之上
+        offCtx.drawImage(canvas, 0, 0);
+
+        // 3. 匯出為 JPEG 格式（JPG 格式規格本質無 Alpha 透明通道，Google 絕無法轉為黑底）
+        return offCanvas.toDataURL('image/jpeg', 0.90);
     }
 
     async function loadSystemInitialData() {
@@ -545,8 +560,8 @@
         submitBtn.disabled = true;
         submitBtn.innerText = "簽名上傳與紀錄中...";
 
-        // 匯出具備純白背景的 PNG 圖片
-        const signatureBase64 = canvas.toDataURL("image/png");
+        // 呼叫離線複合函式，取得 100% 白底實心 JPG
+        const signatureBase64 = exportSignatureAsSolidWhiteJpeg();
 
         try {
             const resp = await fetch(GAS_URL, {
