@@ -40,7 +40,7 @@
         </div>
     </div>
 
-    <!-- 模式導覽列 (僅管理員登入後可切換至管理面板) -->
+    <!-- 模式導覽列 (管理員登入後可切換) -->
     <div id="admin-nav-bar" class="hidden flex border-b bg-slate-50 text-sm">
         <div id="nav-mode-student" class="tab-btn active" onclick="switchSystemMode('student')">📝 學生簽到退主頁</div>
         <div id="nav-mode-roster" class="tab-btn" onclick="switchSystemMode('roster')">👥 學生名冊管理</div>
@@ -48,16 +48,12 @@
         <div id="nav-mode-report" class="tab-btn" onclick="switchSystemMode('report')">📊 服務時數統計</div>
     </div>
 
-    <!-- ======================================================== -->
     <!-- 1. 學生簽到退首頁 (主畫面) -->
-    <!-- ======================================================== -->
     <div id="view-student-main" class="p-5 sm:p-8">
-        <!-- 當天日期與時間動態跳動時鐘 -->
         <div class="text-center bg-slate-50 border border-slate-200/80 rounded-2xl p-5 mb-6">
             <div id="clock-date" class="text-sm sm:text-base font-bold text-slate-600 mb-1">2026年12月22日 星期二</div>
-            <div id="clock-time" class="text-3xl sm:text-4xl font-black font-mono tracking-tight text-blue-700">14:20:00</div>
+            <div id="clock-time" class="text-3xl sm:text-4xl font-black font-mono tracking-tight text-blue-700">--:--:--</div>
             
-            <!-- 簽到 / 簽退切換按鈕組 -->
             <div class="inline-flex mt-4 p-1 bg-slate-200 rounded-xl">
                 <button type="button" onclick="setSignType('簽到')" id="type-btn-in" class="px-6 py-2 rounded-lg font-black text-sm transition bg-blue-600 text-white shadow-sm">
                     🟢 我要簽到
@@ -68,7 +64,6 @@
             </div>
         </div>
 
-        <!-- 學生卡片選擇區 -->
         <div class="mb-6">
             <div class="flex justify-between items-center mb-3">
                 <label class="text-sm font-bold text-slate-700">步驟 1：請點選您的姓名卡片</label>
@@ -80,7 +75,6 @@
             </div>
         </div>
 
-        <!-- 手寫簽名板區塊 (選定學生後展開) -->
         <div id="signature-section" class="border-t border-slate-200 pt-5">
             <div class="flex justify-between items-center mb-2">
                 <label class="text-sm font-bold text-slate-800">
@@ -104,9 +98,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
     <!-- 2. 後台：學生名冊管理 -->
-    <!-- ======================================================== -->
     <div id="view-admin-roster" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-slate-800 mb-4 pb-2 border-b">學生名冊新增與管理</h2>
         
@@ -145,9 +137,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
     <!-- 3. 後台：學生請假登記管理 -->
-    <!-- ======================================================== -->
     <div id="view-admin-leave" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-slate-800 mb-4 pb-2 border-b">學生請假登記管理</h2>
         
@@ -187,9 +177,7 @@
         </div>
     </div>
 
-    <!-- ======================================================== -->
     <!-- 4. 後台：服務時數統計與簽到退查詢 -->
-    <!-- ======================================================== -->
     <div id="view-admin-report" class="hidden p-5 sm:p-8">
         <h2 class="text-lg font-black text-slate-800 mb-4 pb-2 border-b">學生服務學習時數統計與紀錄</h2>
         
@@ -214,7 +202,6 @@
             🔍 統計查詢服務時數 (最新紀錄排在最上方)
         </button>
 
-        <!-- 服務總時數統計卡片 -->
         <div id="service-hours-card" class="hidden mb-5 p-4 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 via-indigo-50 to-white">
             <div class="flex flex-wrap justify-between items-center gap-3">
                 <div>
@@ -244,7 +231,7 @@
                         <th class="p-2.5 border-b">學生姓名</th>
                         <th class="p-2.5 border-b">類別</th>
                         <th class="p-2.5 border-b">當日服務工時</th>
-                        <th class="p-2.5 border-b">手寫簽名檢視</th>
+                        <th class="p-2.5 border-b">手寫簽名檢視 (點擊放大)</th>
                     </tr>
                 </thead>
                 <tbody id="report-table-body">
@@ -255,7 +242,7 @@
     </div>
 </div>
 
-<!-- 管理者登入彈出視窗 (Modal) -->
+<!-- 管理者登入彈出視窗 -->
 <div id="admin-modal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
         <div class="w-12 h-12 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">🔐</div>
@@ -268,26 +255,35 @@
     </div>
 </div>
 
-<!-- 簽名大圖檢視燈箱 -->
-<div id="sig-preview-modal" onclick="closeSigPreview()" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4 cursor-zoom-out">
-    <img id="sig-large-img" class="max-w-md w-full bg-white p-4 rounded-xl shadow-2xl border-2 border-white">
+<!-- 簽名大圖檢視燈箱 (含在新分頁開啟按鈕) -->
+<div id="sig-preview-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex flex-col items-center justify-center p-4">
+    <div class="bg-white p-4 rounded-2xl shadow-2xl max-w-md w-full text-center">
+        <h4 class="font-bold text-slate-800 text-sm mb-2">手寫簽名檢視</h4>
+        <img id="sig-large-img" class="w-full h-auto border rounded-xl bg-slate-50 mb-3">
+        <div class="flex justify-center gap-3">
+            <a id="sig-open-drive-btn" target="_blank" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition">
+                在 Google 雲端開啟原圖
+            </a>
+            <button onclick="closeSigPreview()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-300">
+                關閉
+            </button>
+        </div>
+    </div>
 </div>
 
 <script>
     // ================================================================
-    // 系統常數設定 (請在此填入您的 GAS 部署網址 與 OAuth Client ID)
+    // 系統常數設定
     // ================================================================
     const GAS_URL = "https://script.google.com/macros/s/AKfycbzgw7nZLq9BilLZdJs6OpqCQg7x1jSaYZdMNeoaMhA1N9wnHOqEkElwPTIuAcjPGeIT/exec"; 
     const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com"; 
 
-    // 全域變數
     let currentAdmin = { email: "", name: "" };
-    let currentSignType = "簽到"; // '簽到' 或 '簽退'
-    let selectedStudent = null;  // 當前選取的學生姓名
+    let currentSignType = "簽到";
+    let selectedStudent = null;
     let studentList = [];
     let todayLeaveList = [];
 
-    // Canvas 簽名板控制變數
     let canvas, ctx;
     let isDrawing = false;
     let hasDrawn = false;
@@ -299,7 +295,6 @@
         loadSystemInitialData();
     };
 
-    // 1. 每秒動態時鐘
     function startRealtimeClock() {
         const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
         setInterval(() => {
@@ -317,7 +312,6 @@
         }, 1000);
     }
 
-    // 2. 初始化手寫簽名板
     function initSignatureCanvas() {
         canvas = document.getElementById('sig-canvas');
         ctx = canvas.getContext('2d');
@@ -373,7 +367,6 @@
         document.getElementById('canvas-hint').style.display = 'flex';
     }
 
-    // 3. 載入學生卡片與當日請假狀態
     async function loadSystemInitialData() {
         try {
             const resp = await fetch(GAS_URL, {
@@ -392,7 +385,6 @@
         }
     }
 
-    // 渲染學生姓名卡 (請假自動鎖定)
     function renderStudentCards() {
         const container = document.getElementById('student-cards-grid');
         if (!studentList.length) {
@@ -423,8 +415,6 @@
         document.getElementById('selected-student-name').innerText = `［${name}］`;
         clearSignatureCanvas();
         renderStudentCards();
-
-        // 滾動至簽名區
         document.getElementById('signature-section').scrollIntoView({ behavior: 'smooth' });
     }
 
@@ -447,7 +437,6 @@
         }
     }
 
-    // 4. 學生送出簽到退手寫簽名
     async function submitStudentAttendance() {
         if (!selectedStudent) return alert("請先點選您的姓名卡片！");
         if (!hasDrawn) return alert("請先在手寫板內簽名！");
@@ -456,8 +445,8 @@
         submitBtn.disabled = true;
         submitBtn.innerText = "資料送出紀錄中...";
 
-        // 壓縮取得簽名圖檔 (JPEG 0.6 壓縮)
-        const signatureBase64 = canvas.toDataURL("image/jpeg", 0.6);
+        // 使用 PNG 格式完整捕捉簽名筆觸
+        const signatureBase64 = canvas.toDataURL("image/png");
 
         try {
             const resp = await fetch(GAS_URL, {
@@ -490,7 +479,7 @@
     }
 
     // ================================================================
-    // 管理者模組 (Google OAuth 2.0 登入與後台功能)
+    // 管理者模組
     // ================================================================
     function initGoogleIdentity() {
         if (typeof google === 'undefined') return;
@@ -559,7 +548,6 @@
         if (mode === 'student') loadSystemInitialData();
     }
 
-    // 名冊管理
     function loadRosterTable() {
         const tbody = document.getElementById('roster-table-body');
         if (!studentList.length) {
@@ -610,7 +598,6 @@
         }
     }
 
-    // 請假管理
     function updateDropdownOptions() {
         const opts = studentList.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
         document.getElementById('leave-stu-select').innerHTML = opts;
@@ -669,7 +656,7 @@
         loadSystemInitialData();
     }
 
-    // 服務時數統計與查詢
+    // 服務時數統計與手寫簽名檢視
     async function queryServiceHoursReport() {
         const startDate = document.getElementById('report-start-date').value;
         const endDate = document.getElementById('report-end-date').value;
@@ -717,7 +704,14 @@
                     </td>
                     <td class="p-2.5 font-mono font-bold ${r.duration === '尚未簽退' ? 'text-amber-600' : 'text-blue-700'}">${r.duration}</td>
                     <td class="p-2.5">
-                        ${r.signature ? `<img src="${r.signature}" onclick="openSigPreview('${r.signature}')" class="h-7 border rounded bg-white cursor-pointer hover:border-blue-500" title="點擊放大簽名">` : '<span class="text-slate-300">無</span>'}
+                        ${r.signatureThumb ? `
+                            <div class="flex items-center gap-2">
+                                <img src="${r.signatureThumb}" onclick="openSigPreview('${r.signatureThumb}', '${r.signatureFull}')" 
+                                     class="h-8 max-w-[120px] object-contain border rounded bg-white p-0.5 cursor-pointer hover:border-blue-500 shadow-sm transition" 
+                                     title="點擊放大簽名">
+                                <span class="text-[10px] text-blue-600 cursor-pointer underline" onclick="openSigPreview('${r.signatureThumb}', '${r.signatureFull}')">放大</span>
+                            </div>
+                        ` : '<span class="text-slate-300">無</span>'}
                     </td>
                 </tr>
             `).join('');
@@ -727,10 +721,19 @@
         }
     }
 
-    function openSigPreview(src) {
-        document.getElementById('sig-large-img').src = src;
+    // 簽名放大預覽
+    function openSigPreview(thumbSrc, fullSrc) {
+        document.getElementById('sig-large-img').src = thumbSrc;
+        const driveBtn = document.getElementById('sig-open-drive-btn');
+        if (fullSrc && fullSrc.startsWith("http")) {
+            driveBtn.href = fullSrc;
+            driveBtn.classList.remove('hidden');
+        } else {
+            driveBtn.classList.add('hidden');
+        }
         document.getElementById('sig-preview-modal').classList.remove('hidden');
     }
+
     function closeSigPreview() {
         document.getElementById('sig-preview-modal').classList.add('hidden');
     }
