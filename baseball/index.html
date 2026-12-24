@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>國小樂樂棒球守備與排棒系統</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --bg: #f8f9fa;
+      --border: #ccc;
+    }
+    * {
+      box-sizing: border-box;
+      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 15px;
+      background-color: var(--bg);
+      color: #333;
+    }
+    .no-print {
+      max-width: 1000px;
+      margin: 0 auto 20px auto;
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid #999;
+      background: #fff;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn:hover { opacity: 0.85; }
+    .card {
+      background: #fff;
+      padding: 15px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 15px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #000;
+      padding: 6px 4px;
+      font-size: 14px;
+    }
+    th { background: #eee; }
+    select, input[type="text"] {
+      width: 95%;
+      padding: 4px;
+      font-size: 14px;
+    }
+
+    /* 列印與圖表排版專用區 */
+    #print-area {
+      max-width: 650px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 20px;
+      border: 1px solid #ddd;
+    }
+    .field-container {
+      width: 100%;
+      aspect-ratio: 1 / 1.1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    svg text {
+      user-select: none;
+    }
+    .lineup-table {
+      margin-top: 25px;
+      width: 100%;
+      border: 2px solid #000;
+    }
+    .lineup-table th, .lineup-table td {
+      border: 1.5px solid #000;
+      height: 45px;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .lineup-table td.name-cell {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 4px;
+      padding: 10px 0;
+      font-size: 17px;
+    }
+
+    /* 列印最佳化 */
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area {
+        border: none;
+        padding: 0;
+        max-width: 100%;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 1cm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 控制面板（列印時自動隱藏） -->
+  <div class="no-print">
+    <h2>⚾ 樂樂棒球排棒與守備圖表系統</h2>
+    <div class="nav-tabs">
+      <button class="btn btn-primary" onclick="switchView('edit')">📝 輸入排陣資料</button>
+      <button class="btn" onclick="switchView('preview')">📋 檢視守備棒次圖表</button>
+      <button class="btn" onclick="window.print()" style="margin-left: auto;">🖨️ 列印 / 存為 PDF</button>
+    </div>
+
+    <!-- 編輯面板 -->
+    <div id="view-edit">
+      <div class="card">
+        <label><b>當前設定隊伍：</b></label>
+        <select id="team-selector" style="width: auto; padding: 5px 15px;" onchange="onTeamChange()">
+          <option value="A">隊伍 A</option>
+          <option value="B">隊伍 B</option>
+        </select>
+        <button class="btn" onclick="resetToDefaultData()" style="margin-left: 15px;">帶入示範虛擬名冊</button>
+      </div>
+
+      <div class="grid-2">
+        <!-- 守備位置設定 -->
+        <div class="card">
+          <h3>1. 守備位置分配 (9人)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th width="40%">守備位置</th>
+                <th>球員指派</th>
+              </tr>
+            </thead>
+            <tbody id="position-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 打擊順序設定 -->
+        <div class="card">
+          <h3>2. 打擊棒次設定 (1~9棒)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th width="30%">棒次</th>
+                <th>球員指派</th>
+              </tr>
+            </thead>
+            <tbody id="lineup-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 學生名單維護 -->
+      <div class="card">
+        <h3>3. 班級學生清單維護</h3>
+        <p style="font-size: 13px; color: #666;">可直接將全班學生姓名貼於下方（支援換行或逗號分隔），上方下拉選單將自動同步：</p>
+        <textarea id="roster-input" style="width: 100%; height: 90px; padding: 8px;" onchange="updateRosterList()"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- 棒次表 & 守備圖表生成區 -->
+  <div id="print-area">
+    <div class="field-container">
+      <svg viewBox="0 0 600 660" width="100%" height="100%">
+        <!-- 外野草地與主內野菱形基線 -->
+        <polygon points="300,200 520,380 300,560 80,380" fill="none" stroke="#222" stroke-width="2.5" />
+        <line x1="300" y1="560" x2="300" y2="200" stroke="#bbb" stroke-dasharray="4,4" />
+
+        <!-- 1. 中外野 (CF) -->
+        <text x="250" y="145" font-size="14" fill="#666">中外</text>
+        <g transform="translate(300, 145)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-cf" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">中外野</text>
+        </g>
+
+        <!-- 2. 左外野 (LF) -->
+        <text x="60" y="240" font-size="14" fill="#666">左外</text>
+        <g transform="translate(130, 240)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-lf" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">左外野</text>
+        </g>
+
+        <!-- 3. 右外野 (RF) -->
+        <text x="440" y="240" font-size="14" fill="#666">右外</text>
+        <g transform="translate(510, 240)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-rf" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">右外野</text>
+        </g>
+
+        <!-- 4. 二壘手 (2B) -->
+        <text x="250" y="245" font-size="14" fill="#666">二壘</text>
+        <g transform="translate(300, 245)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-2b" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">二壘手</text>
+        </g>
+
+        <!-- 5. 游擊手 (SS) -->
+        <text x="160" y="340" font-size="14" fill="#666">游擊</text>
+        <g transform="translate(210, 340)">
+          <rect x="-40" y="-40" width="80" height="80" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-ss" x="0" y="6" font-size="17" font-weight="bold" text-anchor="middle">游擊手</text>
+        </g>
+
+        <!-- 6. 投手 (P) - 圓形 -->
+        <text x="250" y="390" font-size="14" fill="#666">投手</text>
+        <g transform="translate(300, 390)">
+          <circle cx="0" cy="0" r="42" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-p" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">投手</text>
+        </g>
+
+        <!-- 7. 三壘手 (3B) -->
+        <text x="40" y="380" font-size="14" fill="#666">三壘</text>
+        <g transform="translate(100, 380)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-3b" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">三壘手</text>
+        </g>
+
+        <!-- 8. 一壘手 (1B) -->
+        <text x="480" y="380" font-size="14" fill="#666">一壘</text>
+        <g transform="translate(530, 380)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-1b" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">一壘手</text>
+        </g>
+
+        <!-- 9. 捕手 (C) -->
+        <text x="250" y="535" font-size="14" fill="#666">捕手</text>
+        <g transform="translate(300, 535)">
+          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
+          <text id="pos-c" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">捕手</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- 下方棒次卡（1~9 棒直式排列） -->
+    <table class="lineup-table">
+      <thead>
+        <tr>
+          <th style="width: 12%;">隊別</th>
+          <th style="width: 9.7%;">1</th>
+          <th style="width: 9.7%;">2</th>
+          <th style="width: 9.7%;">3</th>
+          <th style="width: 9.7%;">4</th>
+          <th style="width: 9.7%;">5</th>
+          <th style="width: 9.7%;">6</th>
+          <th style="width: 9.7%;">7</th>
+          <th style="width: 9.7%;">8</th>
+          <th style="width: 9.7%;">9</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="display-team-name" style="font-size: 20px; font-weight: bold;">A</td>
+          <td class="name-cell" id="bat-1">-</td>
+          <td class="name-cell" id="bat-2">-</td>
+          <td class="name-cell" id="bat-3">-</td>
+          <td class="name-cell" id="bat-4">-</td>
+          <td class="name-cell" id="bat-5">-</td>
+          <td class="name-cell" id="bat-6">-</td>
+          <td class="name-cell" id="bat-7">-</td>
+          <td class="name-cell" id="bat-8">-</td>
+          <td class="name-cell" id="bat-9">-</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // 預設全虛擬示範名冊（無任何真實學生個資）
+    const DEFAULT_ROSTER = [
+      "王小明", "李小華", "黃大維", "詹小杰", "林阿豪",
+      "田大宇", "謝小錡", "廖大鈞", "賴阿冠", "汪小浩",
+      "紀小樂", "余小諾", "蔡小恩", "紀小琳", "蔡小宇",
+      "余小儀", "莊小安", "楊小茹", "林小希", "黃小萱",
+      "蘇小榕", "商小慈", "王小如", "鄭小彤", "洪小婷",
+      "郭小岑", "王小品", "劉小彤", "蘇小嫚"
+    ];
+
+    // 守備位置 ID 對照
+    const POSITIONS = [
+      { id: "c", name: "捕手" },
+      { id: "1b", name: "一壘" },
+      { id: "2b", name: "二壘" },
+      { id: "3b", name: "三壘" },
+      { id: "ss", name: "游擊" },
+      { id: "rf", name: "右外" },
+      { id: "cf", name: "中外" },
+      { id: "lf", name: "左外" },
+      { id: "p", name: "投手" }
+    ];
+
+    // 示範預載陣容（全數使用虛擬名冊配置）
+    let appData = {
+      roster: [...DEFAULT_ROSTER],
+      currentTeam: "A",
+      teams: {
+        A: {
+          positions: {
+            c: "蔡小宇", "1b": "汪小浩", "2b": "王小明", "3b": "黃小萱",
+            ss: "李小華", rf: "王小品", cf: "商小慈", lf: "紀小樂", p: "莊小安"
+          },
+          lineup: [
+            "黃小萱", "蔡小宇", "王小品", "莊小安", "李小華",
+            "汪小浩", "紀小乐", "王小明", "商小慈"
+          ]
+        },
+        B: {
+          positions: {
+            c: "蘇小榕", "1b": "謝小錡", "2b": "余小諾", "3b": "蔡小恩",
+            ss: "田大宇", rf: "林小希", cf: "黃大維", lf: "賴阿冠", p: "詹小杰"
+          },
+          lineup: [
+            "蘇小榕", "林小希", "蔡小恩", "謝小錡", "賴阿冠",
+            "黃大維", "田大宇", "余小諾", "詹小杰"
+          ]
+        }
+      }
+    };
+
+    // 初始載入
+    window.addEventListener("DOMContentLoaded", () => {
+      loadFromStorage();
+      renderEditTables();
+      renderChart();
+    });
+
+    function saveToStorage() {
+      localStorage.setItem("tee_ball_data_v2", JSON.stringify(appData));
+    }
+
+    function loadFromStorage() {
+      const saved = localStorage.getItem("tee_ball_data_v2");
+      if (saved) {
+        try {
+          appData = JSON.parse(saved);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      document.getElementById("roster-input").value = appData.roster.join("\n");
+      document.getElementById("team-selector").value = appData.currentTeam;
+    }
+
+    function resetToDefaultData() {
+      if (confirm("確定要重設為虛擬示範名單嗎？現有輸入將被覆蓋。")) {
+        localStorage.removeItem("tee_ball_data_v2");
+        location.reload();
+      }
+    }
+
+    // 名冊變更即時同步
+    function updateRosterList() {
+      const raw = document.getElementById("roster-input").value;
+      appData.roster = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      saveToStorage();
+      renderEditTables();
+    }
+
+    // 切換隊伍 (A / B)
+    function onTeamChange() {
+      appData.currentTeam = document.getElementById("team-selector").value;
+      saveToStorage();
+      renderEditTables();
+      renderChart();
+    }
+
+    // 渲染下拉選單表格
+    function renderEditTables() {
+      const curTeam = appData.teams[appData.currentTeam];
+
+      // 1. 守備位置
+      const posTbody = document.getElementById("position-tbody");
+      posTbody.innerHTML = "";
+      POSITIONS.forEach(pos => {
+        const tr = document.createElement("tr");
+        const currentVal = curTeam.positions[pos.id] || "";
+        tr.innerHTML = `
+          <td><b>${pos.name}</b></td>
+          <td>
+            <select onchange="onPositionSelect('${pos.id}', this.value)">
+              <option value="">-- 請選擇球員 --</option>
+              ${appData.roster.map(name => `
+                <option value="${name}" ${name === currentVal ? "selected" : ""}>${name}</option>
+              `).join("")}
+            </select>
+          </td>
+        `;
+        posTbody.appendChild(tr);
+      });
+
+      // 2. 打擊棒次
+      const lineupTbody = document.getElementById("lineup-tbody");
+      lineupTbody.innerHTML = "";
+      for (let i = 0; i < 9; i++) {
+        const tr = document.createElement("tr");
+        const currentVal = curTeam.lineup[i] || "";
+        tr.innerHTML = `
+          <td>第 ${i + 1} 棒</td>
+          <td>
+            <select onchange="onLineupSelect(${i}, this.value)">
+              <option value="">-- 請選擇球員 --</option>
+              ${appData.roster.map(name => `
+                <option value="${name}" ${name === currentVal ? "selected" : ""}>${name}</option>
+              `).join("")}
+            </select>
+          </td>
+        `;
+        lineupTbody.appendChild(tr);
+      }
+    }
+
+    function onPositionSelect(posId, playerName) {
+      appData.teams[appData.currentTeam].positions[posId] = playerName;
+      saveToStorage();
+      renderChart();
+    }
+
+    function onLineupSelect(batIndex, playerName) {
+      appData.teams[appData.currentTeam].lineup[batIndex] = playerName;
+      saveToStorage();
+      renderChart();
+    }
+
+    // 渲染 SVG 圖形與下方棒次卡
+    function renderChart() {
+      const curTeam = appData.teams[appData.currentTeam];
+      document.getElementById("display-team-name").textContent = appData.currentTeam;
+
+      // 填入守備位置
+      POSITIONS.forEach(pos => {
+        const el = document.getElementById(`pos-${pos.id}`);
+        if (el) {
+          el.textContent = curTeam.positions[pos.id] || pos.name;
+        }
+      });
+
+      // 填入棒次名單
+      for (let i = 1; i <= 9; i++) {
+        const el = document.getElementById(`bat-${i}`);
+        if (el) {
+          el.textContent = curTeam.lineup[i - 1] || "";
+        }
+      }
+    }
+
+    // 視圖切換
+    function switchView(mode) {
+      const editDiv = document.getElementById("view-edit");
+      if (mode === "preview") {
+        editDiv.style.display = "none";
+      } else {
+        editDiv.style.display = "block";
+      }
+    }
+  </script>
+</body>
+</html>
