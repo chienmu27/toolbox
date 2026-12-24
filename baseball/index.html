@@ -3,16 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>國小樂樂棒球守備與排棒系統</title>
+  <title>國小樂樂棒球多班級排陣與棒次管理系統</title>
+  <!-- 引入 SheetJS 處理 Excel 活頁簿與獨立工作表 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #1a73e8;
+      --success: #28a745;
+      --danger: #dc3545;
       --bg: #f8f9fa;
       --border: #ccc;
     }
     * {
       box-sizing: border-box;
-      font-family: "PingFang TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
+      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
     }
     body {
       margin: 0;
@@ -21,16 +25,18 @@
       color: #333;
     }
     .no-print {
-      max-width: 950px;
+      max-width: 980px;
       margin: 0 auto 20px auto;
     }
-    .nav-tabs {
+    .top-bar {
       display: flex;
+      flex-wrap: wrap;
       gap: 10px;
+      align-items: center;
       margin-bottom: 15px;
     }
     .btn {
-      padding: 8px 16px;
+      padding: 7px 14px;
       border: 1px solid #999;
       background: #fff;
       cursor: pointer;
@@ -38,12 +44,38 @@
       font-size: 14px;
       font-weight: bold;
     }
-    .btn-primary {
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+    .btn:hover { opacity: 0.88; }
+    
+    /* 班級分頁標籤列（仿試算表工作表 Tab） */
+    .class-tabs {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      background: #e9ecef;
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 6px 14px;
+      background: #fff;
+      border: 1px solid #ced4da;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary);
     }
-    .btn:hover { opacity: 0.85; }
+
     .card {
       background: #fff;
       padding: 15px;
@@ -61,7 +93,7 @@
       width: 100%;
       border-collapse: collapse;
       text-align: center;
-      margin-top: 10px;
+      margin-top: 8px;
     }
     th, td {
       border: 1px solid #000;
@@ -77,12 +109,21 @@
 
     /* 守備圖表與列印專用畫布 */
     #print-area {
-      max-width: 620px;
+      max-width: 630px;
       margin: 0 auto;
       background: #fff;
       padding: 20px 25px 25px 25px;
       border: 1px solid #ddd;
       box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .chart-header {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .chart-header h2 {
+      margin: 0 0 5px 0;
+      font-size: 22px;
+      letter-spacing: 1px;
     }
     .field-container {
       width: 100%;
@@ -90,10 +131,10 @@
       justify-content: center;
       align-items: center;
     }
-    
-    /* 下方棒次表樣式 */
+
+    /* 下方直式棒次表樣式 */
     .lineup-table {
-      margin-top: 20px;
+      margin-top: 15px;
       width: 100%;
       border: 2px solid #000;
       border-collapse: collapse;
@@ -118,58 +159,63 @@
       padding: 6px 0;
     }
 
-    /* 列印設定（完美符合 A4） */
     @media print {
-      body {
-        background: #fff;
-        padding: 0;
-      }
-      .no-print {
-        display: none !important;
-      }
-      #print-area {
-        border: none;
-        box-shadow: none;
-        padding: 0;
-        max-width: 100%;
-      }
-      @page {
-        size: A4 portrait;
-        margin: 1cm;
-      }
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      #print-area { border: none; box-shadow: none; padding: 0; max-width: 100%; }
+      @page { size: A4 portrait; margin: 1cm; }
     }
   </style>
 </head>
 <body>
 
-  <!-- 控制工具列（列印時自動隱藏） -->
+  <!-- 控制工具面板 -->
   <div class="no-print">
-    <h2>⚾ 樂樂棒球排棒與守備圖表系統</h2>
-    <div class="nav-tabs">
-      <button class="btn btn-primary" onclick="switchView('edit')">📝 輸入排陣資料</button>
-      <button class="btn" onclick="switchView('preview')">📋 檢視守備棒次圖表</button>
-      <button class="btn" onclick="window.print()" style="margin-left: auto;">🖨️ 列印 / 存為 PDF</button>
+    <div class="top-bar">
+      <h2 style="margin: 0; font-size: 20px;">⚾ 樂樂棒球多班級排陣系統</h2>
+      <div style="margin-left: auto; display: flex; gap: 8px;">
+        <button class="btn btn-primary" onclick="switchView('edit')">📝 輸入排陣</button>
+        <button class="btn" onclick="switchView('preview')">📋 檢視圖表</button>
+        <button class="btn btn-success" onclick="exportToExcel()">📊 匯出 Excel (含全班工作表)</button>
+        <button class="btn" onclick="document.getElementById('excel-file-input').click()">📂 匯入 Excel</button>
+        <input type="file" id="excel-file-input" accept=".xlsx, .xls" style="display:none;" onchange="importFromExcel(event)" />
+        <button class="btn" onclick="window.print()">🖨️ 列印 A4</button>
+      </div>
+    </div>
+
+    <!-- 班級切換 Tab 標籤列（仿 Excel 工作表分頁） -->
+    <div class="class-tabs">
+      <span style="font-weight: bold; font-size: 14px; margin-right: 5px;">班級工作表：</span>
+      <div id="class-tabs-container" style="display: flex; gap: 6px;"></div>
+      <button class="btn" style="padding: 4px 10px; margin-left: 6px;" onclick="promptAddClass()">➕ 新增班級</button>
+      <button class="btn" style="padding: 4px 10px;" onclick="promptRenameClass()">✏️ 改名</button>
+      <button class="btn btn-danger" style="padding: 4px 10px;" onclick="confirmDeleteClass()">🗑️ 刪除</button>
     </div>
 
     <!-- 編輯面板 -->
     <div id="view-edit">
-      <div class="card">
-        <label><b>切換設定隊伍：</b></label>
-        <select id="team-selector" style="width: auto; padding: 5px 15px;" onchange="onTeamChange()">
-          <option value="A">隊伍 A</option>
-          <option value="B">隊伍 B</option>
-        </select>
-        <button class="btn" onclick="resetToDefaultData()" style="margin-left: 15px;">重設為預設示範名單</button>
+      <div class="card" style="display: flex; align-items: center; gap: 15px;">
+        <div>
+          <label><b>出賽隊伍：</b></label>
+          <select id="team-selector" style="width: auto; padding: 5px 12px;" onchange="onTeamChange()">
+            <option value="A">隊伍 A</option>
+            <option value="B">隊伍 B</option>
+          </select>
+        </div>
+        <div style="color: #666; font-size: 14px;">
+          目前正在編輯：<b id="lbl-current-class" style="color: var(--primary);">5年1班</b>
+        </div>
+        <button class="btn" style="margin-left: auto;" onclick="resetDemoData()">重設為示範名冊</button>
       </div>
 
       <div class="grid-2">
-        <!-- 守備位置設定 -->
+        <!-- 守備位置分配 -->
         <div class="card">
           <h3>1. 守備位置分配 (9人)</h3>
           <table>
             <thead>
               <tr>
-                <th width="40%">守備位置</th>
+                <th width="35%">守備位置</th>
                 <th>球員指派</th>
               </tr>
             </thead>
@@ -177,7 +223,7 @@
           </table>
         </div>
 
-        <!-- 打擊順序設定 -->
+        <!-- 打擊順序分配 -->
         <div class="card">
           <h3>2. 打擊棒次設定 (1~9棒)</h3>
           <table>
@@ -192,79 +238,83 @@
         </div>
       </div>
 
-      <!-- 學生名單維護 -->
+      <!-- 本班學生清單維護 -->
       <div class="card">
-        <h3>3. 班級學生清單維護</h3>
-        <p style="font-size: 13px; color: #666;">可直接將全班學生姓名貼在下方（以換行或逗號隔開），上方下拉選單會自動更新：</p>
-        <textarea id="roster-input" style="width: 100%; height: 90px; padding: 8px;" onchange="updateRosterList()"></textarea>
+        <h3>3. 本班學生名單維護</h3>
+        <p style="font-size: 13px; color: #666; margin: 4px 0 8px 0;">以換行或逗號隔開姓名，上方選單會自動同步：</p>
+        <textarea id="roster-input" style="width: 100%; height: 85px; padding: 8px;" onchange="updateRosterList()"></textarea>
       </div>
     </div>
   </div>
 
-  <!-- 正確對稱排版的球場與棒次表 -->
+  <!-- 守備圖表與棒次輸出區域 -->
   <div id="print-area">
+    <div class="chart-header">
+      <h2 id="print-title">5年1班 樂樂棒球守備及棒次表 (隊伍 A)</h2>
+    </div>
+
     <div class="field-container">
       <svg viewBox="0 0 600 640" width="100%" height="100%">
-        <!-- 1. 內野幾何對稱大菱形基線（本壘-一壘-二壘-三壘） -->
+        <!-- 幾何對稱內野大菱形基線 -->
         <polygon points="300,185 480,365 300,545 120,365" fill="none" stroke="#000000" stroke-width="2.5" />
 
-        <!-- 2. 中外野 (CF) -->
+        <!-- 中外野 (CF) -->
         <text x="235" y="72" font-size="16" fill="#888" text-anchor="end">中外</text>
         <g transform="translate(300, 68)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-cf" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">中外野</text>
         </g>
 
-        <!-- 3. 左外野 (LF) -->
+        <!-- 左外野 (LF) -->
         <text x="55" y="190" font-size="16" fill="#888" text-anchor="end">左外</text>
         <g transform="translate(120, 185)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-lf" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">左外野</text>
         </g>
 
-        <!-- 4. 二壘手 (2B) -->
+        <!-- 二壘手 (2B) -->
         <text x="235" y="190" font-size="16" fill="#888" text-anchor="end">二壘</text>
         <g transform="translate(300, 185)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-2b" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">二壘手</text>
         </g>
 
-        <!-- 5. 右外野 (RF) -->
+        <!-- 右外野 (RF) -->
         <text x="415" y="190" font-size="16" fill="#888" text-anchor="end">右外</text>
         <g transform="translate(480, 185)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-rf" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">右外野</text>
         </g>
 
-        <!-- 6. 游擊手 (SS) -->
+        <!-- 游擊手 (SS) -->
         <text x="145" y="278" font-size="16" fill="#888" text-anchor="end">游擊</text>
         <g transform="translate(210, 275)">
           <rect x="-34" y="-34" width="68" height="68" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-ss" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">游擊手</text>
         </g>
 
-        <!-- 7. 三壘手 (3B) -->
+        <!-- 三壘手 (3B) -->
         <text x="55" y="370" font-size="16" fill="#888" text-anchor="end">三壘</text>
         <g transform="translate(120, 365)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-3b" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">三壘手</text>
         </g>
 
-        <!-- 8. 投手 (P) - 圓形 -->
+        <!-- 投手 (P) -->
         <text x="235" y="370" font-size="16" fill="#888" text-anchor="end">投手</text>
         <g transform="translate(300, 365)">
           <circle cx="0" cy="0" r="41" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-p" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">投手</text>
         </g>
 
-        <!-- 9. 一壘手 (1B) -->
+        <!-- 一壘手 (1B) -->
         <text x="415" y="370" font-size="16" fill="#888" text-anchor="end">一壘</text>
         <g transform="translate(480, 365)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
           <text id="pos-1b" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">一壘手</text>
         </g>
 
-        <!-- 10. 捕手 (C) -->
+        <!-- 捕手 (C) -->
         <text x="235" y="550" font-size="16" fill="#888" text-anchor="end">捕手</text>
         <g transform="translate(300, 545)">
           <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
@@ -273,7 +323,7 @@
       </svg>
     </div>
 
-    <!-- 下方棒次卡（直式排列：由上至下） -->
+    <!-- 直式棒次表 -->
     <table class="lineup-table">
       <thead>
         <tr>
@@ -307,16 +357,6 @@
   </div>
 
   <script>
-    // 預設虛擬示範名冊
-    const DEFAULT_ROSTER = [
-      "王小明", "李小華", "黃大維", "詹小杰", "林阿豪",
-      "田大宇", "謝小錡", "廖大鈞", "賴阿冠", "汪小浩",
-      "紀小樂", "余小諾", "蔡小恩", "紀小琳", "蔡小宇",
-      "余小儀", "莊小安", "楊小茹", "林小希", "黃小萱",
-      "蘇小榕", "商小慈", "王小如", "鄭小彤", "洪小婷",
-      "郭小岑", "王小品", "劉小彤", "蘇小嫚"
-    ];
-
     const POSITIONS = [
       { id: "c", name: "捕手" },
       { id: "1b", name: "一壘" },
@@ -329,45 +369,57 @@
       { id: "p", name: "投手" }
     ];
 
-    let appData = {
-      roster: [...DEFAULT_ROSTER],
-      currentTeam: "A",
-      teams: {
-        A: {
-          positions: {
-            c: "蔡小宇", "1b": "汪小浩", "2b": "王小明", "3b": "黃小萱",
-            ss: "李小華", rf: "王小品", cf: "商小慈", lf: "紀小樂", p: "莊小安"
+    // 初始化範例資料（支援多班級，每班獨立資料）
+    function createInitialData() {
+      return {
+        currentClass: "5年1班",
+        currentTeam: "A",
+        classes: {
+          "5年1班": {
+            roster: ["王小明", "李小華", "黃大維", "詹小杰", "林阿豪", "田大宇", "謝小錡", "廖大鈞", "賴阿冠", "汪小浩", "紀小樂", "余小諾", "蔡小恩", "蔡小宇", "莊小安", "黃小萱", "蘇小榕", "商小慈", "王小品"],
+            teams: {
+              A: {
+                positions: { c: "蔡小宇", "1b": "汪小浩", "2b": "王小明", "3b": "黃小萱", ss: "李小華", rf: "王小品", cf: "商小慈", lf: "紀小樂", p: "莊小安" },
+                lineup: ["黃小萱", "蔡小宇", "王小品", "莊小安", "李小華", "汪小浩", "紀小樂", "王小明", "商小慈"]
+              },
+              B: {
+                positions: { c: "蘇小榕", "1b": "謝小錡", "2b": "余小諾", "3b": "蔡小恩", ss: "田大宇", rf: "林阿豪", cf: "黃大維", lf: "賴阿冠", p: "詹小杰" },
+                lineup: ["蘇小榕", "林阿豪", "蔡小恩", "謝小錡", "賴阿冠", "黃大維", "田大宇", "余小諾", "詹小杰"]
+              }
+            }
           },
-          lineup: [
-            "黃小萱", "蔡小宇", "王小品", "莊小安", "李小華",
-            "汪小浩", "紀小樂", "王小明", "商小慈"
-          ]
-        },
-        B: {
-          positions: {
-            c: "蘇小榕", "1b": "謝小錡", "2b": "余小諾", "3b": "蔡小恩",
-            ss: "田大宇", rf: "林小希", cf: "黃大維", lf: "賴阿冠", p: "詹小杰"
-          },
-          lineup: [
-            "蘇小榕", "林小希", "蔡小恩", "謝小錡", "賴阿冠",
-            "黃大維", "田大宇", "余小諾", "詹小杰"
-          ]
+          "5年2班": {
+            roster: ["陳大林", "林小安", "張大明", "郭小智", "潘大勇", "劉小玲", "曾大偉", "何小玉", "鄭大倫", "許小峰", "蕭大維", "邱小芳", "方大森"],
+            teams: {
+              A: {
+                positions: { c: "陳大林", "1b": "張大明", "2b": "林小安", "3b": "劉小玲", ss: "郭小智", rf: "何小玉", cf: "曾大偉", lf: "潘大勇", p: "鄭大倫" },
+                lineup: ["林小安", "陳大林", "郭小智", "鄭大倫", "張大明", "潘大勇", "曾大偉", "劉小玲", "何小玉"]
+              },
+              B: {
+                positions: { c: "許小峰", "1b": "蕭大維", "2b": "邱小芳", "3b": "方大森", ss: "陳大林", rf: "林小安", cf: "張大明", lf: "郭小智", p: "曾大偉" },
+                lineup: ["許小峰", "邱小芳", "方大森", "蕭大維", "陳大林", "林小安", "張大明", "郭小智", "曾大偉"]
+              }
+            }
+          }
         }
-      }
-    };
+      };
+    }
+
+    let appData = createInitialData();
 
     window.addEventListener("DOMContentLoaded", () => {
       loadFromStorage();
+      renderClassTabs();
       renderEditTables();
       renderChart();
     });
 
     function saveToStorage() {
-      localStorage.setItem("tee_ball_data_v3", JSON.stringify(appData));
+      localStorage.setItem("tee_ball_multiclass_v1", JSON.stringify(appData));
     }
 
     function loadFromStorage() {
-      const saved = localStorage.getItem("tee_ball_data_v3");
+      const saved = localStorage.getItem("tee_ball_multiclass_v1");
       if (saved) {
         try {
           appData = JSON.parse(saved);
@@ -375,22 +427,101 @@
           console.error(e);
         }
       }
-      document.getElementById("roster-input").value = appData.roster.join("\n");
-      document.getElementById("team-selector").value = appData.currentTeam;
-    }
-
-    function resetToDefaultData() {
-      if (confirm("確定要重設為預設名單嗎？現有輸入會被覆蓋。")) {
-        localStorage.removeItem("tee_ball_data_v3");
-        location.reload();
+      // 確保至少有一個班級
+      const classKeys = Object.keys(appData.classes);
+      if (classKeys.length === 0) {
+        appData = createInitialData();
+      } else if (!appData.classes[appData.currentClass]) {
+        appData.currentClass = classKeys[0];
       }
     }
 
-    function updateRosterList() {
-      const raw = document.getElementById("roster-input").value;
-      appData.roster = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    function resetDemoData() {
+      if (confirm("確定要將所有班級重設為示範名冊嗎？現有資料將被清除。")) {
+        appData = createInitialData();
+        saveToStorage();
+        renderClassTabs();
+        renderEditTables();
+        renderChart();
+      }
+    }
+
+    // 渲染班級 Tab 標籤列
+    function renderClassTabs() {
+      const container = document.getElementById("class-tabs-container");
+      container.innerHTML = "";
+      Object.keys(appData.classes).forEach(clsName => {
+        const btn = document.createElement("button");
+        btn.className = `tab-btn ${clsName === appData.currentClass ? "active" : ""}`;
+        btn.textContent = clsName;
+        btn.onclick = () => switchClass(clsName);
+        container.appendChild(btn);
+      });
+      document.getElementById("lbl-current-class").textContent = appData.currentClass;
+    }
+
+    function switchClass(clsName) {
+      appData.currentClass = clsName;
       saveToStorage();
+      renderClassTabs();
       renderEditTables();
+      renderChart();
+    }
+
+    function promptAddClass() {
+      const name = prompt("請輸入新班級名稱（例如：5年3班）：");
+      if (!name) return;
+      const trimName = name.trim();
+      if (!trimName) return;
+      if (appData.classes[trimName]) {
+        alert("該班級名稱已存在！");
+        return;
+      }
+      appData.classes[trimName] = {
+        roster: [],
+        teams: {
+          A: { positions: {}, lineup: Array(9).fill("") },
+          B: { positions: {}, lineup: Array(9).fill("") }
+        }
+      };
+      appData.currentClass = trimName;
+      saveToStorage();
+      renderClassTabs();
+      renderEditTables();
+      renderChart();
+    }
+
+    function promptRenameClass() {
+      const oldName = appData.currentClass;
+      const newName = prompt(`請輸入「${oldName}」的新名稱：`, oldName);
+      if (!newName || newName.trim() === "" || newName.trim() === oldName) return;
+      const trimNew = newName.trim();
+      if (appData.classes[trimNew]) {
+        alert("已有同名班級！");
+        return;
+      }
+      appData.classes[trimNew] = appData.classes[oldName];
+      delete appData.classes[oldName];
+      appData.currentClass = trimNew;
+      saveToStorage();
+      renderClassTabs();
+      renderChart();
+    }
+
+    function confirmDeleteClass() {
+      const classKeys = Object.keys(appData.classes);
+      if (classKeys.length <= 1) {
+        alert("至少需保留一個班級！");
+        return;
+      }
+      if (confirm(`確定要刪除「${appData.currentClass}」及其所有守備與棒次資料嗎？`)) {
+        delete appData.classes[appData.currentClass];
+        appData.currentClass = Object.keys(appData.classes)[0];
+        saveToStorage();
+        renderClassTabs();
+        renderEditTables();
+        renderChart();
+      }
     }
 
     function onTeamChange() {
@@ -400,10 +531,21 @@
       renderChart();
     }
 
-    function renderEditTables() {
-      const curTeam = appData.teams[appData.currentTeam];
+    function updateRosterList() {
+      const raw = document.getElementById("roster-input").value;
+      const list = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      appData.classes[appData.currentClass].roster = list;
+      saveToStorage();
+      renderEditTables();
+    }
 
-      // 1. 守備位置表格
+    function renderEditTables() {
+      const currentClassData = appData.classes[appData.currentClass];
+      const curTeam = currentClassData.teams[appData.currentTeam];
+      document.getElementById("team-selector").value = appData.currentTeam;
+      document.getElementById("roster-input").value = currentClassData.roster.join("\n");
+
+      // 1. 守備位置
       const posTbody = document.getElementById("position-tbody");
       posTbody.innerHTML = "";
       POSITIONS.forEach(pos => {
@@ -414,7 +556,7 @@
           <td>
             <select onchange="onPositionSelect('${pos.id}', this.value)">
               <option value="">-- 請選擇球員 --</option>
-              ${appData.roster.map(name => `
+              ${currentClassData.roster.map(name => `
                 <option value="${name}" ${name === currentVal ? "selected" : ""}>${name}</option>
               `).join("")}
             </select>
@@ -423,7 +565,7 @@
         posTbody.appendChild(tr);
       });
 
-      // 2. 打擊棒次表格
+      // 2. 打擊棒次
       const lineupTbody = document.getElementById("lineup-tbody");
       lineupTbody.innerHTML = "";
       for (let i = 0; i < 9; i++) {
@@ -434,7 +576,7 @@
           <td>
             <select onchange="onLineupSelect(${i}, this.value)">
               <option value="">-- 請選擇球員 --</option>
-              ${appData.roster.map(name => `
+              ${currentClassData.roster.map(name => `
                 <option value="${name}" ${name === currentVal ? "selected" : ""}>${name}</option>
               `).join("")}
             </select>
@@ -444,24 +586,28 @@
       }
     }
 
-    function onPositionSelect(posId, playerName) {
-      appData.teams[appData.currentTeam].positions[posId] = playerName;
+    function onPositionSelect(posId, val) {
+      appData.classes[appData.currentClass].teams[appData.currentTeam].positions[posId] = val;
       saveToStorage();
       renderChart();
     }
 
-    function onLineupSelect(batIndex, playerName) {
-      appData.teams[appData.currentTeam].lineup[batIndex] = playerName;
+    function onLineupSelect(idx, val) {
+      appData.classes[appData.currentClass].teams[appData.currentTeam].lineup[idx] = val;
       saveToStorage();
       renderChart();
     }
 
-    // 渲染圖表與下方直式棒次表
     function renderChart() {
-      const curTeam = appData.teams[appData.currentTeam];
+      const currentClassData = appData.classes[appData.currentClass];
+      const curTeam = currentClassData.teams[appData.currentTeam];
+
+      // 更新列印頂部標題
+      document.getElementById("print-title").textContent = 
+        `${appData.currentClass} 樂樂棒球守備及棒次表 (隊伍 ${appData.currentTeam})`;
       document.getElementById("display-team-name").textContent = appData.currentTeam;
 
-      // 守備位置文字渲染
+      // 渲染守備球員
       POSITIONS.forEach(pos => {
         const el = document.getElementById(`pos-${pos.id}`);
         if (el) {
@@ -469,23 +615,160 @@
         }
       });
 
-      // 棒次名單渲染：以 <br> 強制每個字元由上往下換行，徹底避免倒排問題
+      // 渲染棒次名單（使用 <br> 確保由上往下排列，完全避免倒排）
       for (let i = 1; i <= 9; i++) {
         const el = document.getElementById(`bat-${i}`);
         if (el) {
-          const playerName = curTeam.lineup[i - 1] || "";
-          el.innerHTML = playerName ? playerName.split("").join("<br>") : "-";
+          const name = curTeam.lineup[i - 1] || "";
+          el.innerHTML = name ? name.split("").join("<br>") : "-";
         }
       }
     }
 
     function switchView(mode) {
       const editDiv = document.getElementById("view-edit");
-      if (mode === "preview") {
-        editDiv.style.display = "none";
-      } else {
-        editDiv.style.display = "block";
-      }
+      editDiv.style.display = (mode === "preview") ? "none" : "block";
+    }
+
+    // ==========================================
+    // 試算表 (Excel) 匯入與匯出引擎（每班獨立工作表）
+    // ==========================================
+    
+    // 匯出 Excel：各班級分別寫入一張工作表
+    function exportToExcel() {
+      const wb = XLSX.utils.book_new();
+
+      Object.keys(appData.classes).forEach(clsName => {
+        const cls = appData.classes[clsName];
+        
+        // 構建試算表二維陣列
+        const wsData = [
+          ["班級名稱", clsName, "", "匯出時間", new Date().toLocaleDateString()],
+          [],
+          ["【守備分配】", "", "", "", "【打擊棒次】", "", "", "", "【班級名冊】"],
+          ["位置", "A隊球員", "B隊球員", "", "棒次", "A隊打者", "B隊打者", "", "學生姓名"]
+        ];
+
+        const maxRows = Math.max(9, cls.roster.length);
+        for (let r = 0; r < maxRows; r++) {
+          const row = [];
+          // 守備位置 (0~8)
+          if (r < POSITIONS.length) {
+            const p = POSITIONS[r];
+            row.push(p.name, cls.teams.A.positions[p.id] || "", cls.teams.B.positions[p.id] || "");
+          } else {
+            row.push("", "", "");
+          }
+
+          row.push(""); // 間隔空欄
+
+          // 棒次 (0~8)
+          if (r < 9) {
+            row.push(`第 ${r + 1} 棒`, cls.teams.A.lineup[r] || "", cls.teams.B.lineup[r] || "");
+          } else {
+            row.push("", "", "");
+          }
+
+          row.push(""); // 間隔空欄
+
+          // 名冊
+          row.push(cls.roster[r] || "");
+
+          wsData.push(row);
+        }
+
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        // 設定欄寬提升試算表可讀性
+        ws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 4 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 4 }, { wch: 14 }];
+        
+        // 工作表名稱即為班級名稱（Excel 工作表名稱長度限制最多 31 字元）
+        const validSheetName = clsName.substring(0, 31).replace(/[\\/?*[\]]/g, "_");
+        XLSX.utils.book_append_sheet(wb, ws, validSheetName);
+      });
+
+      // 下載活頁簿
+      XLSX.writeFile(wb, `樂樂棒球排棒名冊_全班級_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    // 匯入 Excel：解析每個工作表為獨立班級
+    function importFromExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+
+          const newClasses = {};
+
+          workbook.SheetNames.forEach(sheetName => {
+            const worksheet = workbook.Sheets[sheetName];
+            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            if (!rows || rows.length < 4) return;
+
+            const roster = [];
+            const posA = {};
+            const posB = {};
+            const lineA = Array(9).fill("");
+            const lineB = Array(9).fill("");
+
+            // 從第 4 列開始讀取數據
+            for (let i = 3; i < rows.length; i++) {
+              const r = rows[i] || [];
+              const posName = r[0] ? String(r[0]).trim() : "";
+              const playerPosA = r[1] ? String(r[1]).trim() : "";
+              const playerPosB = r[2] ? String(r[2]).trim() : "";
+              const batterA = r[5] ? String(r[5]).trim() : "";
+              const batterB = r[6] ? String(r[6]).trim() : "";
+              const studentName = r[8] ? String(r[8]).trim() : "";
+
+              if (studentName) roster.push(studentName);
+
+              // 匹配守備
+              const matchedPos = POSITIONS.find(p => p.name === posName);
+              if (matchedPos) {
+                if (playerPosA) posA[matchedPos.id] = playerPosA;
+                if (playerPosB) posB[matchedPos.id] = playerPosB;
+              }
+
+              // 棒次（最多 9 棒）
+              const batIdx = i - 3;
+              if (batIdx < 9) {
+                if (batterA) lineA[batIdx] = batterA;
+                if (batterB) lineB[batIdx] = batterB;
+              }
+            }
+
+            newClasses[sheetName] = {
+              roster: roster.length > 0 ? roster : Array.from(new Set([...Object.values(posA), ...lineA])).filter(Boolean),
+              teams: {
+                A: { positions: posA, lineup: lineA },
+                B: { positions: posB, lineup: lineB }
+              }
+            };
+          });
+
+          if (Object.keys(newClasses).length > 0) {
+            appData.classes = newClasses;
+            appData.currentClass = Object.keys(newClasses)[0];
+            saveToStorage();
+            renderClassTabs();
+            renderEditTables();
+            renderChart();
+            alert(`成功匯入 ${Object.keys(newClasses).length} 個班級工作表！`);
+          } else {
+            alert("未在檔案中找到相容的班級資料。");
+          }
+        } catch (err) {
+          console.error(err);
+          alert("檔案解析失敗，請確認檔案格式是否正確。");
+        } finally {
+          event.target.value = ""; // 重設 input 以便重複上傳
+        }
+      };
+      reader.readAsArrayBuffer(file);
     }
   </script>
 </body>
