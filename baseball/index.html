@@ -12,7 +12,7 @@
     }
     * {
       box-sizing: border-box;
-      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
     }
     body {
       margin: 0;
@@ -21,7 +21,7 @@
       color: #333;
     }
     .no-print {
-      max-width: 1000px;
+      max-width: 950px;
       margin: 0 auto 20px auto;
     }
     .nav-tabs {
@@ -75,44 +75,50 @@
       font-size: 14px;
     }
 
-    /* 列印與圖表排版專用區 */
+    /* 守備圖表與列印專用畫布 */
     #print-area {
-      max-width: 650px;
+      max-width: 620px;
       margin: 0 auto;
       background: #fff;
-      padding: 20px;
+      padding: 20px 25px 25px 25px;
       border: 1px solid #ddd;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
     .field-container {
       width: 100%;
-      aspect-ratio: 1 / 1.1;
       display: flex;
       justify-content: center;
       align-items: center;
     }
-    svg text {
-      user-select: none;
-    }
+    
+    /* 下方棒次表樣式 */
     .lineup-table {
-      margin-top: 25px;
+      margin-top: 20px;
       width: 100%;
       border: 2px solid #000;
+      border-collapse: collapse;
     }
     .lineup-table th, .lineup-table td {
       border: 1.5px solid #000;
-      height: 45px;
+      text-align: center;
+    }
+    .lineup-table th {
+      height: 32px;
       font-size: 16px;
       font-weight: bold;
+      background-color: #fff;
     }
     .lineup-table td.name-cell {
-      writing-mode: vertical-rl;
-      text-orientation: upright;
-      letter-spacing: 4px;
-      padding: 10px 0;
-      font-size: 17px;
+      height: 95px;
+      font-size: 18px;
+      font-weight: bold;
+      line-height: 1.35;
+      vertical-align: middle;
+      letter-spacing: 2px;
+      padding: 6px 0;
     }
 
-    /* 列印最佳化 */
+    /* 列印設定（完美符合 A4） */
     @media print {
       body {
         background: #fff;
@@ -123,6 +129,7 @@
       }
       #print-area {
         border: none;
+        box-shadow: none;
         padding: 0;
         max-width: 100%;
       }
@@ -135,7 +142,7 @@
 </head>
 <body>
 
-  <!-- 控制面板（列印時自動隱藏） -->
+  <!-- 控制工具列（列印時自動隱藏） -->
   <div class="no-print">
     <h2>⚾ 樂樂棒球排棒與守備圖表系統</h2>
     <div class="nav-tabs">
@@ -147,12 +154,12 @@
     <!-- 編輯面板 -->
     <div id="view-edit">
       <div class="card">
-        <label><b>當前設定隊伍：</b></label>
+        <label><b>切換設定隊伍：</b></label>
         <select id="team-selector" style="width: auto; padding: 5px 15px;" onchange="onTeamChange()">
           <option value="A">隊伍 A</option>
           <option value="B">隊伍 B</option>
         </select>
-        <button class="btn" onclick="resetToDefaultData()" style="margin-left: 15px;">帶入示範虛擬名冊</button>
+        <button class="btn" onclick="resetToDefaultData()" style="margin-left: 15px;">重設為預設示範名單</button>
       </div>
 
       <div class="grid-2">
@@ -188,86 +195,85 @@
       <!-- 學生名單維護 -->
       <div class="card">
         <h3>3. 班級學生清單維護</h3>
-        <p style="font-size: 13px; color: #666;">可直接將全班學生姓名貼於下方（支援換行或逗號分隔），上方下拉選單將自動同步：</p>
+        <p style="font-size: 13px; color: #666;">可直接將全班學生姓名貼在下方（以換行或逗號隔開），上方下拉選單會自動更新：</p>
         <textarea id="roster-input" style="width: 100%; height: 90px; padding: 8px;" onchange="updateRosterList()"></textarea>
       </div>
     </div>
   </div>
 
-  <!-- 棒次表 & 守備圖表生成區 -->
+  <!-- 正確對稱排版的球場與棒次表 -->
   <div id="print-area">
     <div class="field-container">
-      <svg viewBox="0 0 600 660" width="100%" height="100%">
-        <!-- 外野草地與主內野菱形基線 -->
-        <polygon points="300,200 520,380 300,560 80,380" fill="none" stroke="#222" stroke-width="2.5" />
-        <line x1="300" y1="560" x2="300" y2="200" stroke="#bbb" stroke-dasharray="4,4" />
+      <svg viewBox="0 0 600 640" width="100%" height="100%">
+        <!-- 1. 內野幾何對稱大菱形基線（本壘-一壘-二壘-三壘） -->
+        <polygon points="300,185 480,365 300,545 120,365" fill="none" stroke="#000000" stroke-width="2.5" />
 
-        <!-- 1. 中外野 (CF) -->
-        <text x="250" y="145" font-size="14" fill="#666">中外</text>
-        <g transform="translate(300, 145)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-cf" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">中外野</text>
+        <!-- 2. 中外野 (CF) -->
+        <text x="235" y="72" font-size="16" fill="#888" text-anchor="end">中外</text>
+        <g transform="translate(300, 68)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-cf" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">中外野</text>
         </g>
 
-        <!-- 2. 左外野 (LF) -->
-        <text x="60" y="240" font-size="14" fill="#666">左外</text>
-        <g transform="translate(130, 240)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-lf" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">左外野</text>
-        </g>
-
-        <!-- 3. 右外野 (RF) -->
-        <text x="440" y="240" font-size="14" fill="#666">右外</text>
-        <g transform="translate(510, 240)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-rf" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">右外野</text>
+        <!-- 3. 左外野 (LF) -->
+        <text x="55" y="190" font-size="16" fill="#888" text-anchor="end">左外</text>
+        <g transform="translate(120, 185)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-lf" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">左外野</text>
         </g>
 
         <!-- 4. 二壘手 (2B) -->
-        <text x="250" y="245" font-size="14" fill="#666">二壘</text>
-        <g transform="translate(300, 245)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-2b" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">二壘手</text>
+        <text x="235" y="190" font-size="16" fill="#888" text-anchor="end">二壘</text>
+        <g transform="translate(300, 185)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-2b" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">二壘手</text>
         </g>
 
-        <!-- 5. 游擊手 (SS) -->
-        <text x="160" y="340" font-size="14" fill="#666">游擊</text>
-        <g transform="translate(210, 340)">
-          <rect x="-40" y="-40" width="80" height="80" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-ss" x="0" y="6" font-size="17" font-weight="bold" text-anchor="middle">游擊手</text>
+        <!-- 5. 右外野 (RF) -->
+        <text x="415" y="190" font-size="16" fill="#888" text-anchor="end">右外</text>
+        <g transform="translate(480, 185)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-rf" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">右外野</text>
         </g>
 
-        <!-- 6. 投手 (P) - 圓形 -->
-        <text x="250" y="390" font-size="14" fill="#666">投手</text>
-        <g transform="translate(300, 390)">
-          <circle cx="0" cy="0" r="42" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-p" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">投手</text>
+        <!-- 6. 游擊手 (SS) -->
+        <text x="145" y="278" font-size="16" fill="#888" text-anchor="end">游擊</text>
+        <g transform="translate(210, 275)">
+          <rect x="-34" y="-34" width="68" height="68" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-ss" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">游擊手</text>
         </g>
 
         <!-- 7. 三壘手 (3B) -->
-        <text x="40" y="380" font-size="14" fill="#666">三壘</text>
-        <g transform="translate(100, 380)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-3b" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">三壘手</text>
+        <text x="55" y="370" font-size="16" fill="#888" text-anchor="end">三壘</text>
+        <g transform="translate(120, 365)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-3b" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">三壘手</text>
         </g>
 
-        <!-- 8. 一壘手 (1B) -->
-        <text x="480" y="380" font-size="14" fill="#666">一壘</text>
-        <g transform="translate(530, 380)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-1b" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">一壘手</text>
+        <!-- 8. 投手 (P) - 圓形 -->
+        <text x="235" y="370" font-size="16" fill="#888" text-anchor="end">投手</text>
+        <g transform="translate(300, 365)">
+          <circle cx="0" cy="0" r="41" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-p" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">投手</text>
         </g>
 
-        <!-- 9. 捕手 (C) -->
-        <text x="250" y="535" font-size="14" fill="#666">捕手</text>
-        <g transform="translate(300, 535)">
-          <rect x="-42" y="-42" width="84" height="84" transform="rotate(45)" fill="#fff" stroke="#000" stroke-width="2.5" />
-          <text id="pos-c" x="0" y="6" font-size="18" font-weight="bold" text-anchor="middle">捕手</text>
+        <!-- 9. 一壘手 (1B) -->
+        <text x="415" y="370" font-size="16" fill="#888" text-anchor="end">一壘</text>
+        <g transform="translate(480, 365)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-1b" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">一壘手</text>
+        </g>
+
+        <!-- 10. 捕手 (C) -->
+        <text x="235" y="550" font-size="16" fill="#888" text-anchor="end">捕手</text>
+        <g transform="translate(300, 545)">
+          <rect x="-35" y="-35" width="70" height="70" transform="rotate(45)" fill="#ffffff" stroke="#000000" stroke-width="2.5" />
+          <text id="pos-c" x="0" y="0" font-size="18" font-weight="bold" text-anchor="middle" dominant-baseline="central">捕手</text>
         </g>
       </svg>
     </div>
 
-    <!-- 下方棒次卡（1~9 棒直式排列） -->
+    <!-- 下方棒次卡（直式排列：由上至下） -->
     <table class="lineup-table">
       <thead>
         <tr>
@@ -285,23 +291,23 @@
       </thead>
       <tbody>
         <tr>
-          <td id="display-team-name" style="font-size: 20px; font-weight: bold;">A</td>
-          <td class="name-cell" id="bat-1">-</td>
-          <td class="name-cell" id="bat-2">-</td>
-          <td class="name-cell" id="bat-3">-</td>
-          <td class="name-cell" id="bat-4">-</td>
-          <td class="name-cell" id="bat-5">-</td>
-          <td class="name-cell" id="bat-6">-</td>
-          <td class="name-cell" id="bat-7">-</td>
-          <td class="name-cell" id="bat-8">-</td>
-          <td class="name-cell" id="bat-9">-</td>
+          <td id="display-team-name" style="font-size: 22px; font-weight: bold;">A</td>
+          <td class="name-cell" id="bat-1"></td>
+          <td class="name-cell" id="bat-2"></td>
+          <td class="name-cell" id="bat-3"></td>
+          <td class="name-cell" id="bat-4"></td>
+          <td class="name-cell" id="bat-5"></td>
+          <td class="name-cell" id="bat-6"></td>
+          <td class="name-cell" id="bat-7"></td>
+          <td class="name-cell" id="bat-8"></td>
+          <td class="name-cell" id="bat-9"></td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <script>
-    // 預設全虛擬示範名冊（無任何真實學生個資）
+    // 預設虛擬示範名冊
     const DEFAULT_ROSTER = [
       "王小明", "李小華", "黃大維", "詹小杰", "林阿豪",
       "田大宇", "謝小錡", "廖大鈞", "賴阿冠", "汪小浩",
@@ -311,7 +317,6 @@
       "郭小岑", "王小品", "劉小彤", "蘇小嫚"
     ];
 
-    // 守備位置 ID 對照
     const POSITIONS = [
       { id: "c", name: "捕手" },
       { id: "1b", name: "一壘" },
@@ -324,7 +329,6 @@
       { id: "p", name: "投手" }
     ];
 
-    // 示範預載陣容（全數使用虛擬名冊配置）
     let appData = {
       roster: [...DEFAULT_ROSTER],
       currentTeam: "A",
@@ -336,7 +340,7 @@
           },
           lineup: [
             "黃小萱", "蔡小宇", "王小品", "莊小安", "李小華",
-            "汪小浩", "紀小乐", "王小明", "商小慈"
+            "汪小浩", "紀小樂", "王小明", "商小慈"
           ]
         },
         B: {
@@ -352,7 +356,6 @@
       }
     };
 
-    // 初始載入
     window.addEventListener("DOMContentLoaded", () => {
       loadFromStorage();
       renderEditTables();
@@ -360,11 +363,11 @@
     });
 
     function saveToStorage() {
-      localStorage.setItem("tee_ball_data_v2", JSON.stringify(appData));
+      localStorage.setItem("tee_ball_data_v3", JSON.stringify(appData));
     }
 
     function loadFromStorage() {
-      const saved = localStorage.getItem("tee_ball_data_v2");
+      const saved = localStorage.getItem("tee_ball_data_v3");
       if (saved) {
         try {
           appData = JSON.parse(saved);
@@ -377,13 +380,12 @@
     }
 
     function resetToDefaultData() {
-      if (confirm("確定要重設為虛擬示範名單嗎？現有輸入將被覆蓋。")) {
-        localStorage.removeItem("tee_ball_data_v2");
+      if (confirm("確定要重設為預設名單嗎？現有輸入會被覆蓋。")) {
+        localStorage.removeItem("tee_ball_data_v3");
         location.reload();
       }
     }
 
-    // 名冊變更即時同步
     function updateRosterList() {
       const raw = document.getElementById("roster-input").value;
       appData.roster = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
@@ -391,7 +393,6 @@
       renderEditTables();
     }
 
-    // 切換隊伍 (A / B)
     function onTeamChange() {
       appData.currentTeam = document.getElementById("team-selector").value;
       saveToStorage();
@@ -399,11 +400,10 @@
       renderChart();
     }
 
-    // 渲染下拉選單表格
     function renderEditTables() {
       const curTeam = appData.teams[appData.currentTeam];
 
-      // 1. 守備位置
+      // 1. 守備位置表格
       const posTbody = document.getElementById("position-tbody");
       posTbody.innerHTML = "";
       POSITIONS.forEach(pos => {
@@ -423,7 +423,7 @@
         posTbody.appendChild(tr);
       });
 
-      // 2. 打擊棒次
+      // 2. 打擊棒次表格
       const lineupTbody = document.getElementById("lineup-tbody");
       lineupTbody.innerHTML = "";
       for (let i = 0; i < 9; i++) {
@@ -456,12 +456,12 @@
       renderChart();
     }
 
-    // 渲染 SVG 圖形與下方棒次卡
+    // 渲染圖表與下方直式棒次表
     function renderChart() {
       const curTeam = appData.teams[appData.currentTeam];
       document.getElementById("display-team-name").textContent = appData.currentTeam;
 
-      // 填入守備位置
+      // 守備位置文字渲染
       POSITIONS.forEach(pos => {
         const el = document.getElementById(`pos-${pos.id}`);
         if (el) {
@@ -469,16 +469,16 @@
         }
       });
 
-      // 填入棒次名單
+      // 棒次名單渲染：以 <br> 強制每個字元由上往下換行，徹底避免倒排問題
       for (let i = 1; i <= 9; i++) {
         const el = document.getElementById(`bat-${i}`);
         if (el) {
-          el.textContent = curTeam.lineup[i - 1] || "";
+          const playerName = curTeam.lineup[i - 1] || "";
+          el.innerHTML = playerName ? playerName.split("").join("<br>") : "-";
         }
       }
     }
 
-    // 視圖切換
     function switchView(mode) {
       const editDiv = document.getElementById("view-edit");
       if (mode === "preview") {
