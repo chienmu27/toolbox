@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>國小樂樂棒球班級攻防管理系統</title>
+  <title>國小樂樂棒球守備與棒次管理系統</title>
   <!-- 引入 SheetJS 處理 Excel 活頁簿與獨立工作表 -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -172,7 +172,7 @@
   <!-- 控制工具面板 -->
   <div class="no-print">
     <div class="top-bar">
-      <h2 style="margin: 0; font-size: 20px;">⚾ 樂樂棒球班級攻防管理系統</h2>
+      <h2 style="margin: 0; font-size: 20px;">⚾ 國小樂樂棒球守備與棒次管理系統</h2>
       <div style="margin-left: auto; display: flex; gap: 8px;">
         <button class="btn btn-primary" onclick="switchView('edit')">📝 輸入排陣</button>
         <button class="btn" onclick="switchView('preview')">📋 檢視圖表</button>
@@ -183,7 +183,7 @@
       </div>
     </div>
 
-    <!-- 班級切換 Tab 標籤列（仿 Excel 工作表分頁） -->
+    <!-- 班級切換 Tab 標籤列 -->
     <div class="class-tabs">
       <span style="font-weight: bold; font-size: 14px; margin-right: 5px;">班級工作表：</span>
       <div id="class-tabs-container" style="display: flex; gap: 6px;"></div>
@@ -203,7 +203,7 @@
           </select>
         </div>
         <div style="color: #666; font-size: 14px;">
-          目前正在編輯：<b id="lbl-current-class" style="color: var(--primary);">5年1班</b>
+          目前正在編輯：<b id="lbl-current-class" style="color: var(--primary);">604</b>
         </div>
         <button class="btn" style="margin-left: auto;" onclick="resetDemoData()">重設為示範名冊</button>
       </div>
@@ -250,7 +250,7 @@
   <!-- 守備圖表與棒次輸出區域 -->
   <div id="print-area">
     <div class="chart-header">
-      <h2 id="print-title">5年1班 樂樂棒球守備及棒次表 (隊伍 A)</h2>
+      <h2 id="print-title">604 樂樂棒球守備及棒次表 (A隊)</h2>
     </div>
 
     <div class="field-container">
@@ -369,13 +369,12 @@
       { id: "p", name: "投手" }
     ];
 
-    // 初始化範例資料（支援多班級，每班獨立資料）
     function createInitialData() {
       return {
-        currentClass: "5年1班",
+        currentClass: "604",
         currentTeam: "A",
         classes: {
-          "5年1班": {
+          "604": {
             roster: ["王小明", "李小華", "黃大維", "詹小杰", "林阿豪", "田大宇", "謝小錡", "廖大鈞", "賴阿冠", "汪小浩", "紀小樂", "余小諾", "蔡小恩", "蔡小宇", "莊小安", "黃小萱", "蘇小榕", "商小慈", "王小品"],
             teams: {
               A: {
@@ -385,19 +384,6 @@
               B: {
                 positions: { c: "蘇小榕", "1b": "謝小錡", "2b": "余小諾", "3b": "蔡小恩", ss: "田大宇", rf: "林阿豪", cf: "黃大維", lf: "賴阿冠", p: "詹小杰" },
                 lineup: ["蘇小榕", "林阿豪", "蔡小恩", "謝小錡", "賴阿冠", "黃大維", "田大宇", "余小諾", "詹小杰"]
-              }
-            }
-          },
-          "5年2班": {
-            roster: ["陳大林", "林小安", "張大明", "郭小智", "潘大勇", "劉小玲", "曾大偉", "何小玉", "鄭大倫", "許小峰", "蕭大維", "邱小芳", "方大森"],
-            teams: {
-              A: {
-                positions: { c: "陳大林", "1b": "張大明", "2b": "林小安", "3b": "劉小玲", ss: "郭小智", rf: "何小玉", cf: "曾大偉", lf: "潘大勇", p: "鄭大倫" },
-                lineup: ["林小安", "陳大林", "郭小智", "鄭大倫", "張大明", "潘大勇", "曾大偉", "劉小玲", "何小玉"]
-              },
-              B: {
-                positions: { c: "許小峰", "1b": "蕭大維", "2b": "邱小芳", "3b": "方大森", ss: "陳大林", rf: "林小安", cf: "張大明", lf: "郭小智", p: "曾大偉" },
-                lineup: ["許小峰", "邱小芳", "方大森", "蕭大維", "陳大林", "林小安", "張大明", "郭小智", "曾大偉"]
               }
             }
           }
@@ -415,11 +401,11 @@
     });
 
     function saveToStorage() {
-      localStorage.setItem("tee_ball_multiclass_v1", JSON.stringify(appData));
+      localStorage.setItem("tee_ball_multiclass_v2", JSON.stringify(appData));
     }
 
     function loadFromStorage() {
-      const saved = localStorage.getItem("tee_ball_multiclass_v1");
+      const saved = localStorage.getItem("tee_ball_multiclass_v2");
       if (saved) {
         try {
           appData = JSON.parse(saved);
@@ -427,7 +413,6 @@
           console.error(e);
         }
       }
-      // 確保至少有一個班級
       const classKeys = Object.keys(appData.classes);
       if (classKeys.length === 0) {
         appData = createInitialData();
@@ -437,7 +422,7 @@
     }
 
     function resetDemoData() {
-      if (confirm("確定要將所有班級重設為示範名冊嗎？現有資料將被清除。")) {
+      if (confirm("確定要重設為示範名冊嗎？現有資料將被清除。")) {
         appData = createInitialData();
         saveToStorage();
         renderClassTabs();
@@ -446,7 +431,6 @@
       }
     }
 
-    // 渲染班級 Tab 標籤列
     function renderClassTabs() {
       const container = document.getElementById("class-tabs-container");
       container.innerHTML = "";
@@ -469,7 +453,7 @@
     }
 
     function promptAddClass() {
-      const name = prompt("請輸入新班級名稱（例如：5年3班）：");
+      const name = prompt("請輸入新班級名稱（例如：605）：");
       if (!name) return;
       const trimName = name.trim();
       if (!trimName) return;
@@ -539,24 +523,39 @@
       renderEditTables();
     }
 
+    // ==============================================================
+    // 關鍵修改：渲染編輯表單（含守備與打擊個別「防重複選取」過濾機制）
+    // ==============================================================
     function renderEditTables() {
       const currentClassData = appData.classes[appData.currentClass];
       const curTeam = currentClassData.teams[appData.currentTeam];
       document.getElementById("team-selector").value = appData.currentTeam;
       document.getElementById("roster-input").value = currentClassData.roster.join("\n");
 
-      // 1. 守備位置
+      // 1. 取得當前守備位置已被選取的球員清單（不含空字串）
+      const assignedPositions = Object.values(curTeam.positions).filter(Boolean);
+
+      // 2. 取得當前打擊棒次已被選取的球員清單（不含空字串）
+      const assignedBatters = curTeam.lineup.filter(Boolean);
+
+      // ----------------- 守備位置表格渲染 -----------------
       const posTbody = document.getElementById("position-tbody");
       posTbody.innerHTML = "";
       POSITIONS.forEach(pos => {
         const tr = document.createElement("tr");
         const currentVal = curTeam.positions[pos.id] || "";
+
+        // 規則：若是「自己目前已選中的人」或是「其他守備欄位還沒選走的人」，才出現在下拉選單中
+        const availableRoster = currentClassData.roster.filter(name => {
+          return name === currentVal || !assignedPositions.includes(name);
+        });
+
         tr.innerHTML = `
           <td><b>${pos.name}</b></td>
           <td>
             <select onchange="onPositionSelect('${pos.id}', this.value)">
               <option value="">-- 請選擇球員 --</option>
-              ${currentClassData.roster.map(name => `
+              ${availableRoster.map(name => `
                 <option value="${name}" ${name === currentVal ? "selected" : ""}>${name}</option>
               `).join("")}
             </select>
@@ -565,18 +564,24 @@
         posTbody.appendChild(tr);
       });
 
-      // 2. 打擊棒次
+      // ----------------- 打擊棒次表格渲染 -----------------
       const lineupTbody = document.getElementById("lineup-tbody");
       lineupTbody.innerHTML = "";
       for (let i = 0; i < 9; i++) {
         const tr = document.createElement("tr");
         const currentVal = curTeam.lineup[i] || "";
+
+        // 規則：若是「自己目前已選中的棒次打者」或是「其他棒次還沒選走的人」，才出現在下拉選單中
+        const availableRoster = currentClassData.roster.filter(name => {
+          return name === currentVal || !assignedBatters.includes(name);
+        });
+
         tr.innerHTML = `
           <td>第 ${i + 1} 棒</td>
           <td>
             <select onchange="onLineupSelect(${i}, this.value)">
               <option value="">-- 請選擇球員 --</option>
-              ${currentClassData.roster.map(name => `
+              ${availableRoster.map(name => `
                 <option value="${name}" ${name === currentVal ? "selected" : ""}>${name}</option>
               `).join("")}
             </select>
@@ -586,28 +591,30 @@
       }
     }
 
+    // 守備位置選取變更
     function onPositionSelect(posId, val) {
       appData.classes[appData.currentClass].teams[appData.currentTeam].positions[posId] = val;
       saveToStorage();
-      renderChart();
+      renderEditTables(); // 立即重新渲染表單：更新其他守備選單的球員選項
+      renderChart();      // 即時同步圖表
     }
 
+    // 打擊棒次選取變更
     function onLineupSelect(idx, val) {
       appData.classes[appData.currentClass].teams[appData.currentTeam].lineup[idx] = val;
       saveToStorage();
-      renderChart();
+      renderEditTables(); // 立即重新渲染表單：更新其他棒次選單的球員選項
+      renderChart();      // 即時同步圖表
     }
 
     function renderChart() {
       const currentClassData = appData.classes[appData.currentClass];
       const curTeam = currentClassData.teams[appData.currentTeam];
 
-      // 更新列印頂部標題
       document.getElementById("print-title").textContent = 
-        `${appData.currentClass} 樂樂棒球守備及棒次表 (隊伍 ${appData.currentTeam})`;
+        `${appData.currentClass} 樂樂棒球守備及棒次表 (${appData.currentTeam}隊)`;
       document.getElementById("display-team-name").textContent = appData.currentTeam;
 
-      // 渲染守備球員
       POSITIONS.forEach(pos => {
         const el = document.getElementById(`pos-${pos.id}`);
         if (el) {
@@ -615,7 +622,6 @@
         }
       });
 
-      // 渲染棒次名單（使用 <br> 確保由上往下排列，完全避免倒排）
       for (let i = 1; i <= 9; i++) {
         const el = document.getElementById(`bat-${i}`);
         if (el) {
@@ -631,17 +637,14 @@
     }
 
     // ==========================================
-    // 試算表 (Excel) 匯入與匯出引擎（每班獨立工作表）
+    // 試算表 (Excel) 匯入與匯出引擎
     // ==========================================
-    
-    // 匯出 Excel：各班級分別寫入一張工作表
     function exportToExcel() {
       const wb = XLSX.utils.book_new();
 
       Object.keys(appData.classes).forEach(clsName => {
         const cls = appData.classes[clsName];
         
-        // 構建試算表二維陣列
         const wsData = [
           ["班級名稱", clsName, "", "匯出時間", new Date().toLocaleDateString()],
           [],
@@ -652,7 +655,6 @@
         const maxRows = Math.max(9, cls.roster.length);
         for (let r = 0; r < maxRows; r++) {
           const row = [];
-          // 守備位置 (0~8)
           if (r < POSITIONS.length) {
             const p = POSITIONS[r];
             row.push(p.name, cls.teams.A.positions[p.id] || "", cls.teams.B.positions[p.id] || "");
@@ -660,37 +662,30 @@
             row.push("", "", "");
           }
 
-          row.push(""); // 間隔空欄
+          row.push("");
 
-          // 棒次 (0~8)
           if (r < 9) {
             row.push(`第 ${r + 1} 棒`, cls.teams.A.lineup[r] || "", cls.teams.B.lineup[r] || "");
           } else {
             row.push("", "", "");
           }
 
-          row.push(""); // 間隔空欄
-
-          // 名冊
+          row.push("");
           row.push(cls.roster[r] || "");
 
           wsData.push(row);
         }
 
         const ws = XLSX.utils.aoa_to_sheet(wsData);
-        // 設定欄寬提升試算表可讀性
         ws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 4 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 4 }, { wch: 14 }];
         
-        // 工作表名稱即為班級名稱（Excel 工作表名稱長度限制最多 31 字元）
         const validSheetName = clsName.substring(0, 31).replace(/[\\/?*[\]]/g, "_");
         XLSX.utils.book_append_sheet(wb, ws, validSheetName);
       });
 
-      // 下載活頁簿
       XLSX.writeFile(wb, `樂樂棒球排棒名冊_全班級_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
-    // 匯入 Excel：解析每個工作表為獨立班級
     function importFromExcel(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -700,7 +695,6 @@
         try {
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
-
           const newClasses = {};
 
           workbook.SheetNames.forEach(sheetName => {
@@ -714,7 +708,6 @@
             const lineA = Array(9).fill("");
             const lineB = Array(9).fill("");
 
-            // 從第 4 列開始讀取數據
             for (let i = 3; i < rows.length; i++) {
               const r = rows[i] || [];
               const posName = r[0] ? String(r[0]).trim() : "";
@@ -726,14 +719,12 @@
 
               if (studentName) roster.push(studentName);
 
-              // 匹配守備
               const matchedPos = POSITIONS.find(p => p.name === posName);
               if (matchedPos) {
                 if (playerPosA) posA[matchedPos.id] = playerPosA;
                 if (playerPosB) posB[matchedPos.id] = playerPosB;
               }
 
-              // 棒次（最多 9 棒）
               const batIdx = i - 3;
               if (batIdx < 9) {
                 if (batterA) lineA[batIdx] = batterA;
@@ -765,7 +756,7 @@
           console.error(err);
           alert("檔案解析失敗，請確認檔案格式是否正確。");
         } finally {
-          event.target.value = ""; // 重設 input 以便重複上傳
+          event.target.value = "";
         }
       };
       reader.readAsArrayBuffer(file);
