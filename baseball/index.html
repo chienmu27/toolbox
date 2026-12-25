@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>國小樂樂棒球守備與棒次管理系統</title>
+  <title>國小樂樂棒球守備棒次管理系統</title>
   <!-- 引入 SheetJS 處理 Excel 活頁簿與獨立工作表 -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -49,7 +49,7 @@
     .btn-danger { background: #fff; color: var(--danger); border-color: var(--danger); }
     .btn:hover { opacity: 0.88; }
     
-    /* 班級分頁標籤列（仿試算表工作表 Tab） */
+    /* 班級分頁標籤列（仿 Excel 工作表 Tab） */
     .class-tabs {
       display: flex;
       gap: 5px;
@@ -172,7 +172,7 @@
   <!-- 控制工具面板 -->
   <div class="no-print">
     <div class="top-bar">
-      <h2 style="margin: 0; font-size: 20px;">⚾ 國小樂樂棒球守備與棒次管理系統</h2>
+      <h2 style="margin: 0; font-size: 20px;">⚾ 國小樂樂棒球守備棒次管理系統</h2>
       <div style="margin-left: auto; display: flex; gap: 8px;">
         <button class="btn btn-primary" onclick="switchView('edit')">📝 輸入排陣</button>
         <button class="btn" onclick="switchView('preview')">📋 檢視圖表</button>
@@ -183,7 +183,7 @@
       </div>
     </div>
 
-    <!-- 班級切換 Tab 標籤列 -->
+    <!-- 班級切換 Tab 標籤列（仿 Excel 工作表分頁） -->
     <div class="class-tabs">
       <span style="font-weight: bold; font-size: 14px; margin-right: 5px;">班級工作表：</span>
       <div id="class-tabs-container" style="display: flex; gap: 6px;"></div>
@@ -211,7 +211,10 @@
       <div class="grid-2">
         <!-- 守備位置分配 -->
         <div class="card">
-          <h3>1. 守備位置分配 (9人)</h3>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0;">1. 守備位置分配 (9人)</h3>
+            <span style="font-size: 12px; color: #28a745;">已啟用防重複選取 (A/B隊互斥)</span>
+          </div>
           <table>
             <thead>
               <tr>
@@ -225,7 +228,10 @@
 
         <!-- 打擊順序分配 -->
         <div class="card">
-          <h3>2. 打擊棒次設定 (1~9棒)</h3>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0;">2. 打擊棒次設定 (1~9棒)</h3>
+            <span style="font-size: 12px; color: #28a745;">已啟用防重複選取 (A/B隊互斥)</span>
+          </div>
           <table>
             <thead>
               <tr>
@@ -523,31 +529,44 @@
       renderEditTables();
     }
 
-    // ==============================================================
-    // 關鍵修改：渲染編輯表單（含守備與打擊個別「防重複選取」過濾機制）
-    // ==============================================================
+    // ==========================================
+    // 核心渲染：動態排除已選球員 (防重複機制)
+    // ==========================================
     function renderEditTables() {
       const currentClassData = appData.classes[appData.currentClass];
       const curTeam = currentClassData.teams[appData.currentTeam];
+      
+      // 取得另一隊的 key (A -> B, B -> A)
+      const otherTeamKey = (appData.currentTeam === "A") ? "B" : "A";
+      const otherTeam = currentClassData.teams[otherTeamKey];
+
       document.getElementById("team-selector").value = appData.currentTeam;
       document.getElementById("roster-input").value = currentClassData.roster.join("\n");
 
-      // 1. 取得當前守備位置已被選取的球員清單（不含空字串）
-      const assignedPositions = Object.values(curTeam.positions).filter(Boolean);
-
-      // 2. 取得當前打擊棒次已被選取的球員清單（不含空字串）
-      const assignedBatters = curTeam.lineup.filter(Boolean);
-
-      // ----------------- 守備位置表格渲染 -----------------
+      // -------------------------------------------------------------
+      // 1. 守備位置表格：排除另一隊已守備球員 + 排除本隊其他守備位置球員
+      // -------------------------------------------------------------
+      const otherTeamPosPlayers = new Set(Object.values(otherTeam.positions).filter(Boolean));
       const posTbody = document.getElementById("position-tbody");
       posTbody.innerHTML = "";
+
       POSITIONS.forEach(pos => {
         const tr = document.createElement("tr");
         const currentVal = curTeam.positions[pos.id] || "";
 
-        // 規則：若是「自己目前已選中的人」或是「其他守備欄位還沒選走的人」，才出現在下拉選單中
+        // 收集本隊其他位置已指派的球員
+        const curTeamOtherPosPlayers = new Set(
+          Object.entries(curTeam.positions)
+            .filter(([id, name]) => id !== pos.id && Boolean(name))
+            .map(([id, name]) => name)
+        );
+
+        // 過濾可用球員：不在另一隊守備 且 不在本隊其他守備，或正是當前選取的球員
         const availableRoster = currentClassData.roster.filter(name => {
-          return name === currentVal || !assignedPositions.includes(name);
+          if (name === currentVal) return true; // 保留當前值
+          if (otherTeamPosPlayers.has(name)) return false; // 排除另一隊已指派
+          if (curTeamOtherPosPlayers.has(name)) return false; // 排除本隊其他位置
+          return true;
         });
 
         tr.innerHTML = `
@@ -564,16 +583,28 @@
         posTbody.appendChild(tr);
       });
 
-      // ----------------- 打擊棒次表格渲染 -----------------
+      // -------------------------------------------------------------
+      // 2. 打擊棒次表格：排除另一隊已排棒球員 + 排除本隊其他棒次球員
+      // -------------------------------------------------------------
+      const otherTeamLineupPlayers = new Set(otherTeam.lineup.filter(Boolean));
       const lineupTbody = document.getElementById("lineup-tbody");
       lineupTbody.innerHTML = "";
+
       for (let i = 0; i < 9; i++) {
         const tr = document.createElement("tr");
         const currentVal = curTeam.lineup[i] || "";
 
-        // 規則：若是「自己目前已選中的棒次打者」或是「其他棒次還沒選走的人」，才出現在下拉選單中
+        // 收集本隊其他棒次已排入的球員
+        const curTeamOtherLineupPlayers = new Set(
+          curTeam.lineup.filter((name, idx) => idx !== i && Boolean(name))
+        );
+
+        // 過濾可用球員：不在另一隊棒次 且 不在本隊其他棒次，或正是當前選取的球員
         const availableRoster = currentClassData.roster.filter(name => {
-          return name === currentVal || !assignedBatters.includes(name);
+          if (name === currentVal) return true; // 保留當前值
+          if (otherTeamLineupPlayers.has(name)) return false; // 排除另一隊已打擊
+          if (curTeamOtherLineupPlayers.has(name)) return false; // 排除本隊其他棒次
+          return true;
         });
 
         tr.innerHTML = `
@@ -591,20 +622,20 @@
       }
     }
 
-    // 守備位置選取變更
+    // 當守備位置更換時：儲存、更新圖表、並即時更新其他選單
     function onPositionSelect(posId, val) {
       appData.classes[appData.currentClass].teams[appData.currentTeam].positions[posId] = val;
       saveToStorage();
-      renderEditTables(); // 立即重新渲染表單：更新其他守備選單的球員選項
-      renderChart();      // 即時同步圖表
+      renderChart();
+      renderEditTables(); // 即時動態刷新選單選項
     }
 
-    // 打擊棒次選取變更
+    // 當打擊棒次更換時：儲存、更新圖表、並即時更新其他選單
     function onLineupSelect(idx, val) {
       appData.classes[appData.currentClass].teams[appData.currentTeam].lineup[idx] = val;
       saveToStorage();
-      renderEditTables(); // 立即重新渲染表單：更新其他棒次選單的球員選項
-      renderChart();      // 即時同步圖表
+      renderChart();
+      renderEditTables(); // 即時動態刷新選單選項
     }
 
     function renderChart() {
@@ -695,6 +726,7 @@
         try {
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
+
           const newClasses = {};
 
           workbook.SheetNames.forEach(sheetName => {
