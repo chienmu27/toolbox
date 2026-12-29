@@ -11,6 +11,7 @@
             --active-color: #ffeb3b; /* 壘包高亮黃色 */
             --danger-red: #d32f2f;
             --btn-blue: #1976d2;
+            --select-blue: #0288d1; /* 當前選定目標壘包的高亮藍 */
         }
 
         body {
@@ -149,9 +150,10 @@
         .field-section {
             display: flex;
             justify-content: space-around;
-            align-items: center;
+            align-items: flex-start;
             margin-top: 25px;
             flex-wrap: wrap;
+            gap: 20px;
         }
 
         /* 菱形棒球場地 */
@@ -182,17 +184,23 @@
             font-weight: bold;
             font-size: 14px;
             transition: all 0.2s ease;
+            cursor: pointer;
             z-index: 2;
+            user-select: none;
+        }
+
+        .base-box:hover {
+            box-shadow: 0 0 8px rgba(0,0,0,0.3);
         }
 
         .base-title {
-            padding: 4px 8px;
+            padding: 5px 8px;
             background: #f0f0f0;
             border-right: 1px solid #222;
         }
 
         .base-runner {
-            padding: 4px 10px;
+            padding: 5px 12px;
             min-width: 18px;
             text-align: center;
         }
@@ -205,16 +213,31 @@
             background-color: #ffd600;
         }
 
+        /* 點選選中中的壘包（加外框標註） */
+        .base-box.selected-target {
+            outline: 3px solid var(--select-blue);
+            box-shadow: 0 0 10px var(--select-blue);
+        }
+
         /* 壘包在菱形上的絕對定位 */
-        #home-base { bottom: 15px; left: 50%; transform: translateX(-50%); }
+        #home-base { bottom: 15px; left: 50%; transform: translateX(-50%); cursor: default; }
         #base-1 { right: 10px; top: 50%; transform: translateY(-50%); }
         #base-2 { top: 15px; left: 50%; transform: translateX(-50%); }
         #base-3 { left: 10px; top: 50%; transform: translateY(-50%); }
+
+        /* 右側控制容器 */
+        .right-controller {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 320px;
+        }
 
         /* 跑壘員控制表格 */
         .runner-controls {
             border: 1px solid #222;
             border-collapse: collapse;
+            width: 100%;
         }
 
         .runner-controls th, .runner-controls td {
@@ -223,10 +246,75 @@
         }
 
         .runner-input {
-            width: 45px;
+            width: 50px;
             text-align: center;
             font-size: 16px;
             font-weight: bold;
+        }
+
+        /* 1~9棒按鈕區塊 (紅框區域) */
+        .keypad-container {
+            border: 2px solid #d32f2f;
+            border-radius: 6px;
+            padding: 12px;
+            background-color: #fff9f9;
+        }
+
+        .keypad-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #d32f2f;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .target-indicator {
+            color: var(--select-blue);
+            font-size: 13px;
+        }
+
+        .keypad-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .btn-batter {
+            background-color: #ffffff;
+            border: 1.5px solid #555;
+            border-radius: 4px;
+            padding: 8px 0;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-batter:hover {
+            background-color: #ffebee;
+            border-color: #d32f2f;
+            color: #d32f2f;
+        }
+
+        .btn-batter:active {
+            transform: scale(0.95);
+        }
+
+        .btn-clear-runner {
+            background-color: #eee;
+            border: 1.5px solid #888;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #555;
+        }
+
+        .btn-clear-runner:hover {
+            background-color: #e0e0e0;
+            color: #000;
         }
     </style>
 </head>
@@ -331,19 +419,19 @@
             <div class="diamond-line"></div>
 
             <!-- 2壘 -->
-            <div class="base-box occupied" id="base-2">
+            <div class="base-box occupied" id="base-2" onclick="selectTargetBase(2)">
                 <span class="base-title">2壘</span>
                 <span class="base-runner" id="base-2-runner">8</span>
             </div>
 
             <!-- 3壘 -->
-            <div class="base-box" id="base-3">
+            <div class="base-box" id="base-3" onclick="selectTargetBase(3)">
                 <span class="base-title">3壘</span>
                 <span class="base-runner" id="base-3-runner"></span>
             </div>
 
             <!-- 1壘 -->
-            <div class="base-box occupied" id="base-1">
+            <div class="base-box occupied selected-target" id="base-1" onclick="selectTargetBase(1)">
                 <span class="base-title">1壘</span>
                 <span class="base-runner" id="base-1-runner">9</span>
             </div>
@@ -354,25 +442,51 @@
             </div>
         </div>
 
-        <!-- 殘壘背號輸入區 -->
-        <div>
-            <table class="runner-controls">
-                <tr>
-                    <td><input type="checkbox" id="chk-b1" checked onchange="updateBases()"> 1壘</td>
-                    <td rowspan="3" style="writing-mode: vertical-lr; text-align: center; letter-spacing: 4px; font-weight: bold; background: #fafafa;">殘壘號碼</td>
-                    <td><input type="text" id="num-b1" class="runner-input" value="9" oninput="updateBases()"></td>
-                </tr>
-                <tr>
-                    <td><input type="checkbox" id="chk-b2" checked onchange="updateBases()"> 2壘</td>
-                    <td><input type="text" id="num-b2" class="runner-input" value="8" oninput="updateBases()"></td>
-                </tr>
-                <tr>
-                    <td><input type="checkbox" id="chk-b3" onchange="updateBases()"> 3壘</td>
-                    <td><input type="text" id="num-b3" class="runner-input" value="" oninput="updateBases()"></td>
-                </tr>
-            </table>
-            <div class="hint-text" style="color: purple; margin-top: 15px;">
-                ★ 殘壘號碼在此輸入，勾選該壘核取方塊可使壘包顯示顏色。
+        <!-- 右側控制區域 -->
+        <div class="right-controller">
+            <!-- 殘壘背號輸入區 -->
+            <div>
+                <table class="runner-controls">
+                    <tr>
+                        <td style="cursor: pointer;" onclick="selectTargetBase(1)"><input type="checkbox" id="chk-b1" checked onchange="updateBases()"> 1壘</td>
+                        <td rowspan="3" style="writing-mode: vertical-lr; text-align: center; letter-spacing: 4px; font-weight: bold; background: #fafafa;">殘壘號碼</td>
+                        <td><input type="text" id="num-b1" class="runner-input" value="9" oninput="updateBases()" onfocus="selectTargetBase(1)"></td>
+                    </tr>
+                    <tr>
+                        <td style="cursor: pointer;" onclick="selectTargetBase(2)"><input type="checkbox" id="chk-b2" checked onchange="updateBases()"> 2壘</td>
+                        <td><input type="text" id="num-b2" class="runner-input" value="8" oninput="updateBases()" onfocus="selectTargetBase(2)"></td>
+                    </tr>
+                    <tr>
+                        <td style="cursor: pointer;" onclick="selectTargetBase(3)"><input type="checkbox" id="chk-b3" onchange="updateBases()"> 3壘</td>
+                        <td><input type="text" id="num-b3" class="runner-input" value="" oninput="updateBases()" onfocus="selectTargetBase(3)"></td>
+                    </tr>
+                </table>
+                <div class="hint-text" style="color: purple;">
+                    ★ 殘壘號碼在此輸入，勾選該壘核取方塊可使壘包顯示顏色。
+                </div>
+            </div>
+
+            <!-- 1~9棒號碼快速鍵盤 (紅框處) -->
+            <div class="keypad-container">
+                <div class="keypad-title">
+                    <span>棒次快速選取按鈕</span>
+                    <span class="target-indicator" id="target-indicator-text">已選取：1壘</span>
+                </div>
+                <div class="keypad-grid">
+                    <button class="btn-batter" onclick="assignRunnerNumber('1')">1</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('2')">2</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('3')">3</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('4')">4</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('5')">5</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('6')">6</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('7')">7</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('8')">8</button>
+                    <button class="btn-batter" onclick="assignRunnerNumber('9')">9</button>
+                    <button class="btn-clear-runner" onclick="clearRunnerNumber()">清空</button>
+                </div>
+                <div class="hint-text" style="color: #666; margin-top: 6px;">
+                    ※ 先點擊球場上的「壘包」，再點選下方號碼，即可一鍵上壘！
+                </div>
             </div>
         </div>
     </div>
@@ -382,12 +496,50 @@
     // 遊戲狀態資料
     const gameState = {
         currentInning: 2,
+        selectedBase: 1, // 預設目前選中的壘包為 1 壘
         locked: { 1: false, 2: false, 3: false, 4: false },
         scores: {
-            t1: [0, 3, 0, 0], // 各局得分 (索引 0 對應第 1 局)
+            t1: [0, 3, 0, 0],
             t2: [0, 0, 0, 0]
         }
     };
+
+    // 選取目標壘包
+    function selectTargetBase(baseNum) {
+        gameState.selectedBase = baseNum;
+        
+        // 更新壘包選取外框
+        for (let b = 1; b <= 3; b++) {
+            const baseElem = document.getElementById(`base-${b}`);
+            if (b === baseNum) {
+                baseElem.classList.add('selected-target');
+            } else {
+                baseElem.classList.remove('selected-target');
+            }
+        }
+        
+        // 更新鍵盤上方的提示文字
+        document.getElementById('target-indicator-text').innerText = `已選取：${baseNum}壘`;
+    }
+
+    // 點選 1~9 號棒次按鈕
+    function assignRunnerNumber(numStr) {
+        const b = gameState.selectedBase;
+        // 填入號碼
+        document.getElementById(`num-b${b}`).value = numStr;
+        // 自動勾選核取方塊
+        document.getElementById(`chk-b${b}`).checked = true;
+        // 刷新畫面上的壘包狀態
+        updateBases();
+    }
+
+    // 清空該壘包
+    function clearRunnerNumber() {
+        const b = gameState.selectedBase;
+        document.getElementById(`num-b${b}`).value = '';
+        document.getElementById(`chk-b${b}`).checked = false;
+        updateBases();
+    }
 
     // 隊名同步更新
     function syncTeamNames() {
@@ -421,7 +573,7 @@
         }
 
         let newScore = gameState.scores[team][innIdx] + delta;
-        if (newScore < 0) newScore = 0; // 最低為 0 分
+        if (newScore < 0) newScore = 0;
 
         gameState.scores[team][innIdx] = newScore;
         refreshDisplay();
@@ -442,17 +594,14 @@
     function refreshDisplay() {
         const innIdx = gameState.currentInning - 1;
 
-        // 1. 更新局數表
         for (let i = 1; i <= 4; i++) {
             document.getElementById(`t1-s${i}`).innerText = gameState.scores.t1[i - 1];
             document.getElementById(`t2-s${i}`).innerText = gameState.scores.t2[i - 1];
         }
 
-        // 2. 更新中央大字體當前局分數
         document.getElementById('cur-score-t1').innerText = gameState.scores.t1[innIdx];
         document.getElementById('cur-score-t2').innerText = gameState.scores.t2[innIdx];
 
-        // 3. 計算並更新總分
         const total1 = gameState.scores.t1.reduce((a, b) => a + b, 0);
         const total2 = gameState.scores.t2.reduce((a, b) => a + b, 0);
         document.getElementById('total-score-t1').innerText = total1;
@@ -482,6 +631,7 @@
         syncTeamNames();
         refreshDisplay();
         updateBases();
+        selectTargetBase(1); // 預設聚焦一壘
     };
 </script>
 </body>
