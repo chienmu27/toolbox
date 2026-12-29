@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>樂樂棒球即時成績記錄看板</title>
+    <style>
+        :root {
+            --primary-bg: #f9f9f9;
+            --border-color: #333;
+            --active-color: #ffeb3b; /* 壘包高亮黃色 */
+            --danger-red: #d32f2f;
+            --btn-blue: #1976d2;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--primary-bg);
+            margin: 0;
+            padding: 15px;
+            color: #222;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+
+        /* 頂部控制與記分區塊 */
+        .top-section {
+            display: grid;
+            grid-template-columns: 2fr 1.5fr 1.2fr;
+            gap: 15px;
+            align-items: start;
+            border-bottom: 2px solid #ddd;
+            padding-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: center;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 6px 4px;
+            font-size: 15px;
+        }
+
+        th { background-color: #e8f0fe; }
+
+        .team-name-input {
+            width: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            border: none;
+            background: transparent;
+        }
+
+        /* 當前局數與總分看板 */
+        .live-board {
+            border: 2px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            text-align: center;
+            background: #fafafa;
+        }
+
+        .live-board div {
+            border: 1px solid #ccc;
+            padding: 8px 4px;
+        }
+
+        .live-board .header-row {
+            background-color: #e0e7ff;
+            font-weight: bold;
+        }
+
+        .live-score {
+            font-size: 26px;
+            font-weight: bold;
+        }
+
+        .total-score {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--danger-red);
+        }
+
+        /* 加減分操作按鈕 */
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn {
+            width: 38px;
+            height: 38px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-plus {
+            border: 2px solid var(--danger-red);
+            color: var(--danger-red);
+            background: #fff;
+        }
+
+        .btn-minus {
+            border: 2px solid var(--btn-blue);
+            color: var(--btn-blue);
+            background: #fff;
+        }
+
+        .btn-reset {
+            background: #fff;
+            border: 2px solid #555;
+            padding: 4px 10px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .hint-text {
+            font-size: 12px;
+            margin-top: 5px;
+            line-height: 1.4;
+        }
+
+        /* 中下：球場與壘包管理 */
+        .field-section {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+
+        /* 菱形棒球場地 */
+        .diamond-wrapper {
+            position: relative;
+            width: 380px;
+            height: 380px;
+        }
+
+        .diamond-line {
+            width: 240px;
+            height: 240px;
+            border: 3px solid #222;
+            position: absolute;
+            top: 70px;
+            left: 70px;
+            transform: rotate(45deg);
+        }
+
+        /* 壘包樣式 */
+        .base-box {
+            position: absolute;
+            display: flex;
+            border: 2px solid #222;
+            background: #fff;
+            border-radius: 4px;
+            overflow: hidden;
+            font-weight: bold;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            z-index: 2;
+        }
+
+        .base-title {
+            padding: 4px 8px;
+            background: #f0f0f0;
+            border-right: 1px solid #222;
+        }
+
+        .base-runner {
+            padding: 4px 10px;
+            min-width: 18px;
+            text-align: center;
+        }
+
+        /* 亮黃色佔壘狀態 */
+        .base-box.occupied {
+            background-color: var(--active-color);
+        }
+        .base-box.occupied .base-title {
+            background-color: #ffd600;
+        }
+
+        /* 壘包在菱形上的絕對定位 */
+        #home-base { bottom: 15px; left: 50%; transform: translateX(-50%); }
+        #base-1 { right: 10px; top: 50%; transform: translateY(-50%); }
+        #base-2 { top: 15px; left: 50%; transform: translateX(-50%); }
+        #base-3 { left: 10px; top: 50%; transform: translateY(-50%); }
+
+        /* 跑壘員控制表格 */
+        .runner-controls {
+            border: 1px solid #222;
+            border-collapse: collapse;
+        }
+
+        .runner-controls th, .runner-controls td {
+            border: 1px solid #222;
+            padding: 6px 12px;
+        }
+
+        .runner-input {
+            width: 45px;
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 頂部區塊 -->
+    <div class="top-section">
+        <!-- 局數紀錄表 -->
+        <div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 45px;">鎖定</th>
+                        <th><input type="checkbox" id="lock-1" onchange="toggleLock(1)"></th>
+                        <th><input type="checkbox" id="lock-2" onchange="toggleLock(2)"></th>
+                        <th><input type="checkbox" id="lock-3" onchange="toggleLock(3)"></th>
+                        <th><input type="checkbox" id="lock-4" onchange="toggleLock(4)"></th>
+                    </tr>
+                    <tr>
+                        <th>隊名</th>
+                        <th>第1局</th>
+                        <th>第2局</th>
+                        <th>第3局</th>
+                        <th>第4局</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><input type="text" id="name-t1" class="team-name-input" value="63" oninput="syncTeamNames()"></td>
+                        <td id="t1-s1">0</td>
+                        <td id="t1-s2">3</td>
+                        <td id="t1-s3">0</td>
+                        <td id="t1-s4">0</td>
+                    </tr>
+                    <tr>
+                        <td><input type="text" id="name-t2" class="team-name-input" value="51" oninput="syncTeamNames()"></td>
+                        <td id="t2-s1">0</td>
+                        <td id="t2-s2">0</td>
+                        <td id="t2-s3">0</td>
+                        <td id="t2-s4">0</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="hint-text" style="color: blue;">
+                ★ 隊名及成績自動匯入，該局結束，勾選上方核取方塊鎖定該局成績。
+            </div>
+        </div>
+
+        <!-- 當前局數與總分 -->
+        <div>
+            <div class="live-board">
+                <div class="header-row">場次</div>
+                <div class="header-row" id="display-name-t1">63</div>
+                <div class="header-row" id="display-name-t2">51</div>
+
+                <div style="display: flex; align-items: center; justify-content: center;">
+                    <select id="current-inning" style="font-size: 16px;" onchange="changeInning()">
+                        <option value="1">01</option>
+                        <option value="2" selected>02</option>
+                        <option value="3">03</option>
+                        <option value="4">04</option>
+                    </select>
+                </div>
+                <div class="live-score" id="cur-score-t1">3</div>
+                <div class="live-score" id="cur-score-t2">0</div>
+
+                <div>總分</div>
+                <div class="total-score" id="total-score-t1">3</div>
+                <div class="total-score" id="total-score-t2">0</div>
+            </div>
+            <div class="hint-text" style="color: red; text-align: center;">★ 競賽隊名在此輸入或點擊更名</div>
+        </div>
+
+        <!-- 加扣分控制面板 -->
+        <div class="control-panel">
+            <div class="btn-row">
+                <input type="radio" name="active-team" id="radio-t1" value="t1" checked>
+                <label for="radio-t1" id="btn-lbl-t1" style="font-weight: bold; width: 30px;">63</label>
+                <button class="btn btn-plus" onclick="adjustScore('t1', 1)">+</button>
+                <button class="btn btn-minus" onclick="adjustScore('t1', -1)">-</button>
+            </div>
+            <div class="btn-row">
+                <input type="radio" name="active-team" id="radio-t2" value="t2">
+                <label for="radio-t2" id="btn-lbl-t2" style="font-weight: bold; width: 30px;">51</label>
+                <button class="btn btn-plus" onclick="adjustScore('t2', 1)">+</button>
+                <button class="btn btn-minus" onclick="adjustScore('t2', -1)">-</button>
+            </div>
+            <div style="margin-top: 5px;">
+                <button class="btn-reset" onclick="resetCurrentInningScore()">歸零</button>
+            </div>
+            <div class="hint-text" style="color: #2e7d32;">
+                ★ 點選隊伍按鈕增加或減少競賽分數，點擊歸零可將當局計分歸零。
+            </div>
+        </div>
+    </div>
+
+    <!-- 中下：棒球場地與跑壘控制 -->
+    <div class="field-section">
+        <!-- 棒球場 (菱形) -->
+        <div class="diamond-wrapper">
+            <div class="diamond-line"></div>
+
+            <!-- 2壘 -->
+            <div class="base-box occupied" id="base-2">
+                <span class="base-title">2壘</span>
+                <span class="base-runner" id="base-2-runner">8</span>
+            </div>
+
+            <!-- 3壘 -->
+            <div class="base-box" id="base-3">
+                <span class="base-title">3壘</span>
+                <span class="base-runner" id="base-3-runner"></span>
+            </div>
+
+            <!-- 1壘 -->
+            <div class="base-box occupied" id="base-1">
+                <span class="base-title">1壘</span>
+                <span class="base-runner" id="base-1-runner">9</span>
+            </div>
+
+            <!-- 本壘 -->
+            <div class="base-box" id="home-base">
+                <span class="base-title" style="border: none;">本壘</span>
+            </div>
+        </div>
+
+        <!-- 殘壘背號輸入區 -->
+        <div>
+            <table class="runner-controls">
+                <tr>
+                    <td><input type="checkbox" id="chk-b1" checked onchange="updateBases()"> 1壘</td>
+                    <td rowspan="3" style="writing-mode: vertical-lr; text-align: center; letter-spacing: 4px; font-weight: bold; background: #fafafa;">殘壘號碼</td>
+                    <td><input type="text" id="num-b1" class="runner-input" value="9" oninput="updateBases()"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" id="chk-b2" checked onchange="updateBases()"> 2壘</td>
+                    <td><input type="text" id="num-b2" class="runner-input" value="8" oninput="updateBases()"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" id="chk-b3" onchange="updateBases()"> 3壘</td>
+                    <td><input type="text" id="num-b3" class="runner-input" value="" oninput="updateBases()"></td>
+                </tr>
+            </table>
+            <div class="hint-text" style="color: purple; margin-top: 15px;">
+                ★ 殘壘號碼在此輸入，勾選該壘核取方塊可使壘包顯示顏色。
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 遊戲狀態資料
+    const gameState = {
+        currentInning: 2,
+        locked: { 1: false, 2: false, 3: false, 4: false },
+        scores: {
+            t1: [0, 3, 0, 0], // 各局得分 (索引 0 對應第 1 局)
+            t2: [0, 0, 0, 0]
+        }
+    };
+
+    // 隊名同步更新
+    function syncTeamNames() {
+        const t1 = document.getElementById('name-t1').value || '隊伍1';
+        const t2 = document.getElementById('name-t2').value || '隊伍2';
+
+        document.getElementById('display-name-t1').innerText = t1;
+        document.getElementById('display-name-t2').innerText = t2;
+        document.getElementById('btn-lbl-t1').innerText = t1;
+        document.getElementById('btn-lbl-t2').innerText = t2;
+    }
+
+    // 切換局數
+    function changeInning() {
+        gameState.currentInning = parseInt(document.getElementById('current-inning').value, 10);
+        refreshDisplay();
+    }
+
+    // 鎖定/解鎖該局
+    function toggleLock(inning) {
+        gameState.locked[inning] = document.getElementById(`lock-${inning}`).checked;
+    }
+
+    // 分數調整 (+ / -)
+    function adjustScore(team, delta) {
+        const innIdx = gameState.currentInning - 1;
+
+        if (gameState.locked[gameState.currentInning]) {
+            alert(`第 ${gameState.currentInning} 局成績已鎖定！如需修改請先取消上方鎖定核取方塊。`);
+            return;
+        }
+
+        let newScore = gameState.scores[team][innIdx] + delta;
+        if (newScore < 0) newScore = 0; // 最低為 0 分
+
+        gameState.scores[team][innIdx] = newScore;
+        refreshDisplay();
+    }
+
+    // 當前局數分數歸零
+    function resetCurrentInningScore() {
+        if (gameState.locked[gameState.currentInning]) {
+            alert(`第 ${gameState.currentInning} 局成績已鎖定！`);
+            return;
+        }
+        const activeTeam = document.querySelector('input[name="active-team"]:checked').value;
+        gameState.scores[activeTeam][gameState.currentInning - 1] = 0;
+        refreshDisplay();
+    }
+
+    // 更新介面得分數據
+    function refreshDisplay() {
+        const innIdx = gameState.currentInning - 1;
+
+        // 1. 更新局數表
+        for (let i = 1; i <= 4; i++) {
+            document.getElementById(`t1-s${i}`).innerText = gameState.scores.t1[i - 1];
+            document.getElementById(`t2-s${i}`).innerText = gameState.scores.t2[i - 1];
+        }
+
+        // 2. 更新中央大字體當前局分數
+        document.getElementById('cur-score-t1').innerText = gameState.scores.t1[innIdx];
+        document.getElementById('cur-score-t2').innerText = gameState.scores.t2[innIdx];
+
+        // 3. 計算並更新總分
+        const total1 = gameState.scores.t1.reduce((a, b) => a + b, 0);
+        const total2 = gameState.scores.t2.reduce((a, b) => a + b, 0);
+        document.getElementById('total-score-t1').innerText = total1;
+        document.getElementById('total-score-t2').innerText = total2;
+    }
+
+    // 更新壘包狀態與號碼
+    function updateBases() {
+        for (let b = 1; b <= 3; b++) {
+            const isChecked = document.getElementById(`chk-b${b}`).checked;
+            const runnerNum = document.getElementById(`num-b${b}`).value;
+            const baseElem = document.getElementById(`base-${b}`);
+            const runnerElem = document.getElementById(`base-${b}-runner`);
+
+            if (isChecked) {
+                baseElem.classList.add('occupied');
+                runnerElem.innerText = runnerNum;
+            } else {
+                baseElem.classList.remove('occupied');
+                runnerElem.innerText = '';
+            }
+        }
+    }
+
+    // 頁面初始化
+    window.onload = function() {
+        syncTeamNames();
+        refreshDisplay();
+        updateBases();
+    };
+</script>
+</body>
+</html>
