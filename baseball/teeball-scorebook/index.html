@@ -192,20 +192,71 @@
   .diamond-btn { cursor: pointer; transition: fill 0.15s ease; }
 
   /* 球場落點區 */
-  .field-container { position: relative; flex: 1; min-height: 440px; display: flex; align-items: center; justify-content: center; padding: 8px; background: #fff; }
-  .field-container svg { width: 100%; max-width: 460px; height: auto; cursor: crosshair; }
+  .field-container {
+    position: relative;
+    flex: 1;
+    min-height: 450px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    background: #fff;
+    overflow: hidden;
+  }
+  
+  /* 需求 2：徹底消除 SVG 及圖標的所有隱線與點擊框線 */
+  .field-container svg, 
+  .field-container svg * {
+    outline: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  .field-container svg {
+    width: 100%;
+    max-width: 460px;
+    height: auto;
+    cursor: crosshair;
+  }
 
-  /* 本次核心樣式：當前打席標籤可點擊刪除，其他打席禁止操作 */
+  /* 需求 2：落點標記樣式分流 */
+  /* 當前打席：允許點擊刪除，加上發光外框 */
   .hit-marker-group.cur-marker {
-    cursor: pointer;
+    cursor: pointer !important;
+    pointer-events: auto !important;
   }
   .hit-marker-group.cur-marker:hover circle {
     stroke: #fbbf24;
     stroke-width: 3.5;
   }
+  /* 前面打席的號碼：點擊完全穿透，絕不阻擋後續打席點擊落點，且不產生任何方塊隱線 */
   .hit-marker-group.other-marker {
-    cursor: not-allowed;
-    opacity: 0.9;
+    pointer-events: none !important;
+    cursor: default !important;
+    opacity: 0.85;
+  }
+
+  /* 需求 1：移至球場左右下方的「上一打席」與「下一打席」按鈕 */
+  .field-bottom-nav {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none; /* 中間透明區域穿透至球場 */
+    z-index: 20;
+  }
+  .field-nav-btn {
+    pointer-events: auto; /* 按鈕本身接收點擊 */
+    font-size: 15px;
+    padding: 9px 18px;
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   /* 球種選擇彈出窗 (滾 / 飛) */
@@ -271,7 +322,7 @@
     body { padding: 6px; }
     .app-container { padding: 8px; }
     .record-view { grid-template-columns: 280px 1fr; }
-    .field-container { min-height: 380px; }
+    .field-container { min-height: 400px; }
     .top-control-grid { grid-template-columns: 75px repeat(3, 1fr); min-height: 85px; }
     .score-stepper .step-btn { width: 30px; height: 30px; }
     .roster-grid-3 { grid-template-columns: 1fr; }
@@ -292,7 +343,7 @@
 <body>
 
 <div class="app-container">
-  <!-- 導航列 -->
+  <!-- 導航列 (按鈕已移至球場下方，頂部更簡潔) -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
@@ -310,11 +361,6 @@
 
     <div class="toolbar-group">
       <button class="btn-gray" onclick="openRosterModal()">📋 設定 A/B組名單</button>
-      <button onclick="navigatePA(-1)">上一打席</button>
-      <button class="btn-accent" onclick="navigatePA(1)">下一打席 ❯</button>
-    </div>
-
-    <div class="toolbar-group">
       <button onclick="toggleView('record')">記錄主畫面</button>
       <button class="btn-accent" onclick="toggleView('summary')">生成全場記錄表 📄</button>
     </div>
@@ -395,6 +441,12 @@
           <polygon points="250,385 242,377 242,370 258,370 258,377" fill="#333"/>
           <g id="hitMarkersGroup"></g>
         </svg>
+
+        <!-- 需求 1：移至左右下方的導航按鈕 -->
+        <div class="field-bottom-nav">
+          <button class="field-nav-btn" onclick="navigatePA(-1)">❮ 上一打席</button>
+          <button class="field-nav-btn btn-accent" onclick="navigatePA(1)">下一打席 ❯</button>
+        </div>
 
         <!-- 球種選擇對話框 (滾 / 飛) -->
         <div id="ballTypeModal" class="ball-type-modal">
@@ -666,7 +718,7 @@ function loadCurrentPADisplay() {
   renderFieldMarkers();
 }
 
-/* ================= 出局標籤動態操作 ================= */
+/* ================= 出局標籤操作 ================= */
 function renderOutChips() {
   const rec = records[currentInning][currentPAIndex];
   const container = document.getElementById("outChipsContainer");
@@ -759,7 +811,7 @@ function updateNote(val) {
   records[currentInning][currentPAIndex].note = val;
 }
 
-/* ================= 球場點擊新增與專屬標記刪除 (防誤觸核心) ================= */
+/* ================= 球場點擊新增與無阻礙穿透 ================= */
 function handleFieldClick(evt) {
   const svg = document.getElementById("fieldSvg");
   const rect = svg.getBoundingClientRect();
@@ -784,94 +836,95 @@ function confirmBallType(type) {
   renderFieldMarkers();
 }
 
-/** 
- * 刪除球場標籤：嚴格限定「只能刪除當前打席號碼，不能刪除其他打席」
- */
+/** 刪除當前打席標記 */
 function handleMarkerClick(batterIdx, evt) {
   if (evt) {
     evt.preventDefault();
-    evt.stopPropagation(); // 阻止冒泡觸發球場點擊新增
+    evt.stopPropagation();
   }
-
-  // 防誤觸判斷：只有當前打席本人可以刪除自己的標記
   if (batterIdx === currentPAIndex) {
     const rec = records[currentInning][batterIdx];
     rec.hitX = null;
     rec.hitY = null;
     rec.hitType = "";
     renderFieldMarkers();
-  } else {
-    // 點擊其他打席標記時不執行任何刪除，已藉由 stopPropagation 避免在該位置重複新增球點
   }
 }
 
+/**
+ * 需求 2：渲染落點標記（前序號碼完全穿透，當前號碼置頂）
+ */
 function renderFieldMarkers() {
   const group = document.getElementById("hitMarkersGroup");
   group.innerHTML = "";
 
+  // 1. 先繪製「其他非當前打席」的標籤（底層、pointer-events: none 穿透）
   for (let i = 0; i < 9; i++) {
-    const r = records[currentInning][i];
-    if (r.hitX !== null && r.hitY !== null) {
-      const isCur = (i === currentPAIndex);
-      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      
-      // 依是否為當前打席賦予不同樣式 class
-      g.className = isCur ? "hit-marker-group cur-marker" : "hit-marker-group other-marker";
-      
-      // 點擊事件：內部執行判斷保護
-      g.onclick = (e) => handleMarkerClick(i, e);
-
-      // 提示文字（Tooltip）
-      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      title.textContent = isCur 
-        ? `打序 ${i+1} (當前打席)：再次點擊可刪除此落點` 
-        : `打序 ${i+1} 之落點 (非當前打席，無法在此刪除，避免誤觸)`;
-      g.appendChild(title);
-
-      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      circle.setAttribute("cx", r.hitX);
-      circle.setAttribute("cy", r.hitY);
-      circle.setAttribute("r", isCur ? "13" : "11");
-      circle.setAttribute("fill", isCur ? "#ef4444" : "#1e3a8a");
-      circle.setAttribute("stroke", "#fff");
-      circle.setAttribute("stroke-width", "2");
-
-      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      text.setAttribute("x", r.hitX);
-      text.setAttribute("y", r.hitY + 4);
-      text.setAttribute("fill", "#fff");
-      text.setAttribute("font-size", isCur ? "13" : "11");
-      text.setAttribute("font-weight", "bold");
-      text.setAttribute("text-anchor", "middle");
-      text.textContent = i + 1;
-
-      g.appendChild(circle);
-      g.appendChild(text);
-
-      if (r.hitType) {
-        const typeBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        typeBg.setAttribute("x", r.hitX + 13);
-        typeBg.setAttribute("y", r.hitY - 10);
-        typeBg.setAttribute("width", "18");
-        typeBg.setAttribute("height", "18");
-        typeBg.setAttribute("rx", "3");
-        typeBg.setAttribute("fill", r.hitType === "滾" ? "#0284c7" : "#d97706");
-
-        const typeText = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        typeText.setAttribute("x", r.hitX + 22);
-        typeText.setAttribute("y", r.hitY + 3);
-        typeText.setAttribute("fill", "#fff");
-        typeText.setAttribute("font-size", "11");
-        typeText.setAttribute("font-weight", "bold");
-        typeText.setAttribute("text-anchor", "middle");
-        typeText.textContent = r.hitType;
-
-        g.appendChild(typeBg);
-        g.appendChild(typeText);
-      }
-      group.appendChild(g);
+    if (i !== currentPAIndex) {
+      renderSingleMarker(group, i, false);
     }
   }
+
+  // 2. 最後繪製「當前打席」的標籤（頂層、pointer-events: auto 可點擊刪除）
+  renderSingleMarker(group, currentPAIndex, true);
+}
+
+function renderSingleMarker(container, idx, isCur) {
+  const r = records[currentInning][idx];
+  if (r.hitX === null || r.hitY === null) return;
+
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.className = isCur ? "hit-marker-group cur-marker" : "hit-marker-group other-marker";
+  
+  if (isCur) {
+    g.onclick = (e) => handleMarkerClick(idx, e);
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = `打序 ${idx+1} (當前打席)：點擊可刪除此落點`;
+    g.appendChild(title);
+  }
+
+  const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  circle.setAttribute("cx", r.hitX);
+  circle.setAttribute("cy", r.hitY);
+  circle.setAttribute("r", isCur ? "13" : "11");
+  circle.setAttribute("fill", isCur ? "#ef4444" : "#1e3a8a");
+  circle.setAttribute("stroke", "#fff");
+  circle.setAttribute("stroke-width", "2");
+
+  const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  text.setAttribute("x", r.hitX);
+  text.setAttribute("y", r.hitY + 4);
+  text.setAttribute("fill", "#fff");
+  text.setAttribute("font-size", isCur ? "13" : "11");
+  text.setAttribute("font-weight", "bold");
+  text.setAttribute("text-anchor", "middle");
+  text.textContent = idx + 1;
+
+  g.appendChild(circle);
+  g.appendChild(text);
+
+  if (r.hitType) {
+    const typeBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    typeBg.setAttribute("x", r.hitX + 13);
+    typeBg.setAttribute("y", r.hitY - 10);
+    typeBg.setAttribute("width", "18");
+    typeBg.setAttribute("height", "18");
+    typeBg.setAttribute("rx", "3");
+    typeBg.setAttribute("fill", r.hitType === "滾" ? "#0284c7" : "#d97706");
+
+    const typeText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    typeText.setAttribute("x", r.hitX + 22);
+    typeText.setAttribute("y", r.hitY + 3);
+    typeText.setAttribute("fill", "#fff");
+    typeText.setAttribute("font-size", "11");
+    typeText.setAttribute("font-weight", "bold");
+    typeText.setAttribute("text-anchor", "middle");
+    typeText.textContent = r.hitType;
+
+    g.appendChild(typeBg);
+    g.appendChild(typeText);
+  }
+  container.appendChild(g);
 }
 
 /* ================= 貼入名單視窗邏輯 ================= */
