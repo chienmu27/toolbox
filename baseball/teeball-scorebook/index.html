@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>樂樂棒球比賽記錄系統 (A/B組雙軌版)</title>
+<title>樂樂棒球比賽記錄系統</title>
 <style>
   :root {
     --border-color: #222;
@@ -51,7 +51,7 @@
   }
   .pos-select:focus, .player-select:focus { border-color: var(--primary); outline: none; }
 
-  /* 打序方塊 (電腦可拖曳，平板可點擊直接登記出局) */
+  /* 打序方塊 (支援拖曳與點擊) */
   .order-tag {
     display: inline-block;
     width: 28px;
@@ -69,7 +69,7 @@
   /* 右側控制面板 */
   .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
 
-  /* 頂部控制欄：出局、得分、壘位 (等寬均分) */
+  /* 頂部控制欄：出局、得分、壘位 */
   .top-control-grid {
     display: grid;
     grid-template-columns: 90px repeat(3, 1fr);
@@ -115,7 +115,7 @@
     width: 100%;
   }
 
-  /* 需求 1：全新動態出局槽區塊 */
+  /* 動態出局槽區塊 */
   .out-drop-area {
     width: 100%;
     height: 100%;
@@ -195,9 +195,18 @@
   .field-container { position: relative; flex: 1; min-height: 440px; display: flex; align-items: center; justify-content: center; padding: 8px; background: #fff; }
   .field-container svg { width: 100%; max-width: 460px; height: auto; cursor: crosshair; }
 
-  /* 需求 2：場地圖標記樣式 */
-  .hit-marker-group { cursor: pointer; }
-  .hit-marker-group:hover circle { stroke: #fbbf24; stroke-width: 3; }
+  /* 本次核心樣式：當前打席標籤可點擊刪除，其他打席禁止操作 */
+  .hit-marker-group.cur-marker {
+    cursor: pointer;
+  }
+  .hit-marker-group.cur-marker:hover circle {
+    stroke: #fbbf24;
+    stroke-width: 3.5;
+  }
+  .hit-marker-group.other-marker {
+    cursor: not-allowed;
+    opacity: 0.9;
+  }
 
   /* 球種選擇彈出窗 (滾 / 飛) */
   .ball-type-modal {
@@ -342,7 +351,7 @@
           </div>
         </div>
 
-        <!-- 欄 1：出局（需求 1：支援動態依序產生標籤與點擊刪除） -->
+        <!-- 欄 1：出局 -->
         <div class="grid-col">
           <div class="grid-header">出局</div>
           <div class="grid-content">
@@ -466,7 +475,7 @@
 </div>
 
 <script>
-/** 需求 1 防呆：全域防止拖曳至非放置區時觸發瀏覽器開新分頁/跳頁行為 */
+// 全域防跳頁
 window.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
 window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
@@ -509,11 +518,10 @@ let currentInning = 0;
 let currentPAIndex = 0;
 let tempClickPos = null;
 
-/** records.outs 改為儲存號碼陣列 */
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
     b1: false, b2: false, b3: false,
-    outs: [],                         // 儲存出局號碼陣列，如 [3, 4]
+    outs: [],
     score: 0,
     hitX: null, hitY: null,
     hitType: "",
@@ -637,7 +645,6 @@ function changeInning(innVal) {
   loadCurrentPADisplay();
 }
 
-/** 載入當前打席資料至介面 */
 function loadCurrentPADisplay() {
   const rec = records[currentInning][currentPAIndex];
   const info = INNING_INFO[currentInning];
@@ -646,7 +653,6 @@ function loadCurrentPADisplay() {
   document.getElementById("curPANumber").innerText = currentPAIndex + 1;
   document.getElementById("inningSelect").value = currentInning;
 
-  // 渲染動態出局標籤
   renderOutChips();
 
   document.getElementById("scoreValue").innerText = rec.score;
@@ -660,7 +666,7 @@ function loadCurrentPADisplay() {
   renderFieldMarkers();
 }
 
-/* ================= 需求 1：出局標籤動態渲染與操作 ================= */
+/* ================= 出局標籤動態操作 ================= */
 function renderOutChips() {
   const rec = records[currentInning][currentPAIndex];
   const container = document.getElementById("outChipsContainer");
@@ -688,7 +694,6 @@ function renderOutChips() {
 function addOutNumber(num) {
   const rec = records[currentInning][currentPAIndex];
   const n = String(num);
-  // 同一號碼不能重複出現
   if (!rec.outs.includes(n)) {
     rec.outs.push(n);
     renderOutChips();
@@ -754,7 +759,7 @@ function updateNote(val) {
   records[currentInning][currentPAIndex].note = val;
 }
 
-/* ================= 需求 2：球場點擊新增與點擊標籤刪除 ================= */
+/* ================= 球場點擊新增與專屬標記刪除 (防誤觸核心) ================= */
 function handleFieldClick(evt) {
   const svg = document.getElementById("fieldSvg");
   const rect = svg.getBoundingClientRect();
@@ -779,17 +784,25 @@ function confirmBallType(type) {
   renderFieldMarkers();
 }
 
-/** 刪除指定打席的球場標記 */
-function deleteMarker(batterIdx, evt) {
+/** 
+ * 刪除球場標籤：嚴格限定「只能刪除當前打席號碼，不能刪除其他打席」
+ */
+function handleMarkerClick(batterIdx, evt) {
   if (evt) {
     evt.preventDefault();
     evt.stopPropagation(); // 阻止冒泡觸發球場點擊新增
   }
-  const rec = records[currentInning][batterIdx];
-  rec.hitX = null;
-  rec.hitY = null;
-  rec.hitType = "";
-  renderFieldMarkers();
+
+  // 防誤觸判斷：只有當前打席本人可以刪除自己的標記
+  if (batterIdx === currentPAIndex) {
+    const rec = records[currentInning][batterIdx];
+    rec.hitX = null;
+    rec.hitY = null;
+    rec.hitType = "";
+    renderFieldMarkers();
+  } else {
+    // 點擊其他打席標記時不執行任何刪除，已藉由 stopPropagation 避免在該位置重複新增球點
+  }
 }
 
 function renderFieldMarkers() {
@@ -801,12 +814,18 @@ function renderFieldMarkers() {
     if (r.hitX !== null && r.hitY !== null) {
       const isCur = (i === currentPAIndex);
       const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      g.className = "hit-marker-group";
-      // 需求 2：再次點擊該號碼即可刪除
-      g.onclick = (e) => deleteMarker(i, e);
+      
+      // 依是否為當前打席賦予不同樣式 class
+      g.className = isCur ? "hit-marker-group cur-marker" : "hit-marker-group other-marker";
+      
+      // 點擊事件：內部執行判斷保護
+      g.onclick = (e) => handleMarkerClick(i, e);
 
+      // 提示文字（Tooltip）
       const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      title.textContent = `打序 ${i+1}：點擊即可刪除此落點`;
+      title.textContent = isCur 
+        ? `打序 ${i+1} (當前打席)：再次點擊可刪除此落點` 
+        : `打序 ${i+1} 之落點 (非當前打席，無法在此刪除，避免誤觸)`;
       g.appendChild(title);
 
       const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -959,7 +978,6 @@ function buildFullSummary() {
 
   for (let i = 0; i < 9; i++) {
     html += `<tr>`;
-    // 先攻打序 (1~4局)
     html += `<td><b>${i+1}</b></td>`;
     for (let inn = 0; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
@@ -977,7 +995,6 @@ function buildFullSummary() {
       `;
     }
 
-    // 後攻打序 (1~4局)
     html += `<td><b>${i+1}</b></td>`;
     for (let inn = 1; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
@@ -1000,7 +1017,6 @@ function buildFullSummary() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 
-  // 底部落點圖
   const miniContainer = document.getElementById("summaryMiniFields");
   miniContainer.innerHTML = "";
   for (let inn = 0; inn < 8; inn++) {
