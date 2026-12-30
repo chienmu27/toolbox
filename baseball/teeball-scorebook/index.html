@@ -26,7 +26,7 @@
   button.btn-accent { background: var(--accent); }
   button.btn-gray { background: var(--gray); }
 
-  /* 記錄主畫面 (左右切割) */
+  /* 記錄主畫面 */
   .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
 
   /* 左側名單 */
@@ -48,6 +48,7 @@
     background: #fff;
     cursor: pointer;
   }
+  .pos-select:focus, .player-select:focus { border-color: var(--primary); outline: none; }
 
   /* 打序方塊 (電腦可拖曳，平板可點擊直接登記出局) */
   .order-tag {
@@ -67,7 +68,7 @@
   /* 右側控制面板 */
   .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
 
-  /* 頂部四欄控制區：局數/打席(85px) + 出局、得分、壘位 (3 等分均分) */
+  /* 頂部控制欄：出局、得分、壘位 (等寬均分) */
   .top-control-grid {
     display: grid;
     grid-template-columns: 90px repeat(3, 1fr);
@@ -179,7 +180,7 @@
   .note-label { width: 80px; padding: 8px; text-align: center; border-right: 1px solid var(--border-color); font-weight: bold; background: #f8fafc; }
   .note-input { flex: 1; border: none; padding: 8px 12px; outline: none; font-size: 14px; }
 
-  /* 彈出式：A/B組與候補名單貼入視窗 */
+  /* 彈出式：A/B組與候補名單設定視窗 */
   .modal-backdrop {
     display: none;
     position: fixed;
@@ -211,9 +212,8 @@
   .summary-fields-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 15px; }
   .mini-field-card { border: 1px solid #444; padding: 3px; text-align: center; background: #fff; }
   .sub-name-tag { font-size: 11px; font-weight: bold; color: #1e3a8a; margin-bottom: 2px; }
-  .sub-changed { color: #dc2626 !important; background: #fee2e2; border-radius: 2px; padding: 1px 2px; }
 
-  /* 平板 (Tablet) 自適應樣式 */
+  /* 平板自適應樣式 */
   @media (max-width: 900px) {
     body { padding: 6px; }
     .app-container { padding: 8px; }
@@ -269,18 +269,18 @@
 
   <!-- 1. 記錄主畫面 -->
   <div id="recordView" class="record-view">
-    <!-- 左側名單 (守位與選手姓名皆為排他下拉選單) -->
+    <!-- 左側名單 -->
     <div>
       <table class="lineup-table">
         <thead>
           <tr>
-            <th style="width: 70px;">守位</th>
+            <th style="width: 75px;">守位</th>
             <th id="teamNameHeader">先攻隊 (A組)</th>
             <th style="width: 48px;">打序</th>
           </tr>
         </thead>
         <tbody id="lineupTableBody">
-          <!-- 動態載入 9 位打者下拉選項 -->
+          <!-- 動態載入 9 位打者選項 -->
         </tbody>
       </table>
     </div>
@@ -438,7 +438,7 @@ const INNING_INFO = [
   { name: "4 局 ▼", team: "home", group: "B", title: "後攻隊 (B組)" }
 ];
 
-/** 預設選手名冊庫（分 A組、B組、候補名單） */
+/** 預設選手名冊庫 */
 let teamPools = {
   away: {
     A: ["何晶晶", "陳小華", "黃一美", "張阿明", "鄭可愛", "郝美麗", "謝平安", "莊帥", "劉有樂"],
@@ -452,12 +452,12 @@ let teamPools = {
   }
 };
 
-/** 8 個半局各自獨立的登場陣容 (每局 9 人) */
+/** 8 個半局各自獨立的出場名單 (每局 9 人) */
 let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   const info = INNING_INFO[inn];
   const groupList = teamPools[info.team][info.group];
   return Array.from({ length: 9 }, (__, i) => ({
-    pos: POSITIONS[i] || "LF",
+    pos: POSITIONS[i] || "",
     name: groupList[i] || `選手${i+1}`
   }));
 });
@@ -467,7 +467,7 @@ let currentInning = 0; // 0 ~ 7
 let currentPAIndex = 0; // 0 ~ 8
 let tempClickPos = null;
 
-/** 8 個半局的打席成績紀錄 */
+/** 8 個半局打席成績紀錄 */
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
     b1: false, b2: false, b3: false,
@@ -484,13 +484,12 @@ window.addEventListener("DOMContentLoaded", () => {
   loadCurrentPADisplay();
 });
 
-/** 渲染左側打序名單 (實作姓名互斥、守位互斥) */
+/** 渲染左側打序名單 (支援空白守位/刪除目前選擇，解除防死鎖) */
 function renderLineupTable() {
   const info = INNING_INFO[currentInning];
   const curLineup = inningLineups[currentInning];
   const teamPool = teamPools[info.team];
 
-  // 當前半局可選名單 = 該組名單 + 候補名單 (完全排除另一組)
   const groupRoster = (info.group === 'A' ? teamPool.A : teamPool.B);
   const eligibleRoster = [...groupRoster, ...teamPool.Sub];
 
@@ -507,36 +506,43 @@ function renderLineupTable() {
       }
     };
 
-    // 1. 守位下拉選單：排除已被本局其他選手選取的守位
-    const usedPositions = curLineup.filter((_, i) => i !== idx).map(p => p.pos);
+    /* 
+      1. 守位選單排他機制：
+      只排除非空白的已選守位；加入「-- (未指定)」選項以釋放守位
+    */
+    const usedPositions = curLineup
+      .filter((p, i) => i !== idx && p.pos !== "")
+      .map(p => p.pos);
     const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
-    const posOptions = availablePositions.map(p => 
+
+    let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
+    posOptions += availablePositions.map(p => 
       `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`
     ).join("");
 
-    // 2. 姓名下拉選單：排除已被本局其他棒次選取的名字 (但保留自己原本的名字)
+    /* 
+      2. 姓名選單排他機制：
+      排除其他棒次已選姓名；A/B組各自獨立
+    */
     const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
     const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
 
     let nameOptions = "";
-    // 先發組名單
     nameOptions += `<optgroup label="${info.group}組 先發">`;
     availableNames.filter(n => groupRoster.includes(n)).forEach(n => {
       nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>${n}</option>`;
     });
     nameOptions += `</optgroup>`;
 
-    // 候補名單
     const availableSubs = availableNames.filter(n => teamPool.Sub.includes(n));
     if (availableSubs.length > 0) {
-      nameOptions += `<optgroup label="候補遞補名單">`;
+      nameOptions += `<optgroup label="候補名單">`;
       availableSubs.forEach(n => {
         nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>★ ${n}</option>`;
       });
       nameOptions += `</optgroup>`;
     }
 
-    // 若有名單外自訂名稱亦相容顯示
     if (!eligibleRoster.includes(player.name)) {
       nameOptions += `<option value="${player.name}" selected>${player.name}</option>`;
     }
@@ -553,7 +559,6 @@ function renderLineupTable() {
         </select>
       </td>
       <td>
-        <!-- 點擊或拖曳皆能登記出局 -->
         <span class="order-tag" draggable="true" 
               ondragstart="handleDragStart(event, ${idx + 1})" 
               onclick="handleOrderTagClick(${idx + 1})"
@@ -567,16 +572,15 @@ function renderLineupTable() {
 /** 更改選手姓名 */
 function changePlayerName(idx, newName) {
   inningLineups[currentInning][idx].name = newName;
-  // 同步連動更新後續同組半局（例如第1局換人，第3局自動採用；第2局換人，第4局自動採用）
   for (let inn = currentInning + 4; inn < 8; inn += 4) {
     if (!records[inn].some(r => r.score > 0 || r.hitX !== null)) {
       inningLineups[inn][idx].name = newName;
     }
   }
-  renderLineupTable(); // 重新渲染以更新其他下拉互斥選項
+  renderLineupTable();
 }
 
-/** 更改守位 */
+/** 更改選手守位 (支援切換為空值釋放位置) */
 function changePlayerPos(idx, newPos) {
   inningLineups[currentInning][idx].pos = newPos;
   for (let inn = currentInning + 4; inn < 8; inn += 4) {
@@ -584,6 +588,7 @@ function changePlayerPos(idx, newPos) {
       inningLineups[inn][idx].pos = newPos;
     }
   }
+  // 重新渲染，此時剛釋放的守位就會立刻出現在其他棒次的下拉清單中
   renderLineupTable();
 }
 
@@ -615,21 +620,17 @@ function loadCurrentPADisplay() {
   document.getElementById("curPANumber").innerText = currentPAIndex + 1;
   document.getElementById("inningSelect").value = currentInning;
 
-  // 出局
   const outSlots = document.querySelectorAll(".out-slot");
   outSlots.forEach((slot, i) => {
     slot.innerText = rec.outs[i] || "";
   });
 
-  // 得分
   document.getElementById("scoreValue").innerText = rec.score;
 
-  // 壘位
   updateBaseColor("base1", rec.b1);
   updateBaseColor("base2", rec.b2);
   updateBaseColor("base3", rec.b3);
 
-  // 備註
   document.getElementById("noteInput").value = rec.note || "";
 
   renderFieldMarkers();
@@ -655,7 +656,6 @@ function handleDrop(ev, slotIndex) {
     loadCurrentPADisplay();
   }
 }
-// 平板點選打序號碼：自動填入第一個未填的出局格
 function handleOrderTagClick(orderNum) {
   const curOuts = records[currentInning][currentPAIndex].outs;
   const emptyIndex = curOuts.findIndex(v => !v);
@@ -768,7 +768,7 @@ function renderFieldMarkers() {
   }
 }
 
-/* ================= 貼入名單視窗邏輯 (A組、B組、候補名單) ================= */
+/* ================= 貼入名單視窗邏輯 ================= */
 function openRosterModal() {
   document.getElementById("awayRosterAInput").value = teamPools.away.A.join("\n");
   document.getElementById("awayRosterBInput").value = teamPools.away.B.join("\n");
@@ -796,7 +796,6 @@ function saveRosterModal() {
   teamPools.home.B = parseList("homeRosterBInput");
   teamPools.home.Sub = parseList("homeRosterSubInput");
 
-  // 更新未開始半局的預設先發
   for (let inn = 0; inn < 8; inn++) {
     const info = INNING_INFO[inn];
     const groupList = teamPools[info.team][info.group];
@@ -811,7 +810,7 @@ function saveRosterModal() {
   closeRosterModal();
 }
 
-/* ================= 全場大表 (反映 A/B組及換人) ================= */
+/* ================= 全場大表 ================= */
 function toggleView(view) {
   if (view === 'record') {
     document.getElementById("recordView").style.display = "grid";
@@ -880,10 +879,11 @@ function buildFullSummary() {
       const r = records[inn][i];
       const outsStr = r.outs.filter(Boolean).join(',');
       const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
+      const posDisplay = p.pos ? `(${p.pos})` : '';
       
       html += `
         <td>
-          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">(${p.pos})</span></div>
+          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">${posDisplay}</span></div>
           ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
           <div style="font-size:10px; color:#c00;">${info || '-'}</div>
         </td>
@@ -897,10 +897,11 @@ function buildFullSummary() {
       const r = records[inn][i];
       const outsStr = r.outs.filter(Boolean).join(',');
       const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
+      const posDisplay = p.pos ? `(${p.pos})` : '';
       
       html += `
         <td>
-          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">(${p.pos})</span></div>
+          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">${posDisplay}</span></div>
           ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
           <div style="font-size:10px; color:#c00;">${info || '-'}</div>
         </td>
@@ -912,7 +913,7 @@ function buildFullSummary() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 
-  // 繪製底部落點圖
+  // 底部落點圖
   const miniContainer = document.getElementById("summaryMiniFields");
   miniContainer.innerHTML = "";
   for (let inn = 0; inn < 8; inn++) {
