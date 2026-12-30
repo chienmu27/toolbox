@@ -109,10 +109,10 @@
 
         /* 加減分操作面板 */
         .control-panel {
-            width: 220px;
+            width: 230px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
             background-color: #fdfdfd;
             padding: 12px;
             border: 1px solid #ccc;
@@ -131,14 +131,14 @@
 
         .btn-group {
             display: flex;
-            gap: 10px;
+            gap: 8px;
             justify-content: center;
         }
 
         .btn {
-            width: 50px;
-            height: 40px;
-            font-size: 22px;
+            width: 48px;
+            height: 38px;
+            font-size: 20px;
             font-weight: bold;
             cursor: pointer;
             border-radius: 4px;
@@ -162,7 +162,7 @@
         .btn-reset {
             background: #fff;
             border: 1.5px solid #555;
-            padding: 6px 12px;
+            padding: 6px 10px;
             font-size: 14px;
             cursor: pointer;
             font-weight: bold;
@@ -173,7 +173,7 @@
             background-color: #2e7d32;
             color: white;
             border: none;
-            padding: 8px 12px;
+            padding: 8px 10px;
             font-size: 14px;
             font-weight: bold;
             cursor: pointer;
@@ -184,6 +184,26 @@
             gap: 6px;
         }
         .btn-export:hover { background-color: #1b5e20; }
+
+        /* 全部清除按鈕樣式 */
+        .btn-clear-all {
+            background-color: #fff;
+            color: #d32f2f;
+            border: 1.5px solid #d32f2f;
+            padding: 7px 10px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+        .btn-clear-all:hover {
+            background-color: #ffebee;
+        }
 
         .hint-text {
             font-size: 12px;
@@ -428,20 +448,25 @@
             </div>
         </div>
 
-        <!-- 右側操作面板 (加減分 & 匯出) -->
+        <!-- 右側操作面板 (加減分、匯出 & 全部清除) -->
         <div class="control-panel">
             <div class="target-box" id="active-target-text">當前操作：63隊 (第1局)</div>
             
             <div class="btn-group">
                 <button class="btn btn-plus" onclick="adjustActiveScore(1)">+</button>
                 <button class="btn btn-minus" onclick="adjustActiveScore(-1)">-</button>
-                <button class="btn-reset" onclick="resetActiveScore()">歸零</button>
+                <button class="btn btn-reset" onclick="resetActiveScore()">歸零</button>
             </div>
 
-            <hr style="border: none; border-top: 1px solid #ddd; margin: 5px 0;">
+            <hr style="border: none; border-top: 1px solid #ddd; margin: 3px 0;">
 
             <button class="btn-export" onclick="exportToExcel()">
                 📥 下載 Excel 記錄表
+            </button>
+
+            <!-- 新增：全部清除按鈕 -->
+            <button class="btn-clear-all" onclick="resetAllMatchData()">
+                🗑️ 全部清除
             </button>
         </div>
     </div>
@@ -514,6 +539,41 @@
         }
     };
 
+    // 全部清除（重設整場比賽）
+    function resetAllMatchData() {
+        const confirmReset = confirm("⚠️ 確定要清除整場比賽所有記錄嗎？\n\n這將會：\n1. 所有局數得分歸零\n2. 清空所有殘壘號碼與壘包\n3. 解除所有局數鎖定");
+        if (!confirmReset) return;
+
+        // 1. 各局得分重設為 0
+        gameState.scores.t1 = [0, 0, 0, 0];
+        gameState.scores.t2 = [0, 0, 0, 0];
+
+        // 2. 解除所有局數鎖定
+        for (let i = 1; i <= 4; i++) {
+            gameState.locked[i] = false;
+            const lockCheck = document.getElementById(`lock-${i}`);
+            if (lockCheck) lockCheck.checked = false;
+        }
+
+        // 3. 清空所有殘壘輸入欄位
+        for (let inn = 1; inn <= 4; inn++) {
+            for (let b = 1; b <= 3; b++) {
+                const r1 = document.getElementById(`runner-t1-${inn}-${b}`);
+                const r2 = document.getElementById(`runner-t2-${inn}-${b}`);
+                if (r1) r1.value = '';
+                if (r2) r2.value = '';
+            }
+        }
+
+        // 4. 重設選中狀態至 第1隊 第1局 第1壘
+        selectScoreCell('t1', 1);
+        selectTargetBase(1);
+
+        // 5. 刷新畫面顯示
+        refreshScoreDisplay();
+        refreshDiamondRunners();
+    }
+
     // 點選成績儲存格時觸發
     function selectScoreCell(team, inning) {
         gameState.activeTeam = team;
@@ -557,7 +617,7 @@
         refreshScoreDisplay();
     }
 
-    // 分數歸零
+    // 當局分數歸零
     function resetActiveScore() {
         const inn = gameState.activeInning;
         const team = gameState.activeTeam;
@@ -663,7 +723,6 @@
         const t1 = document.getElementById('name-t1').value || '隊伍1';
         const t2 = document.getElementById('name-t2').value || '隊伍2';
 
-        // 建立 CSV 內容 (含 UTF-8 BOM，防止 Excel 亂碼)
         let csvContent = '\uFEFF';
         csvContent += '隊名,項目,第1局(1壘/2壘/3壘),第2局(1壘/2壘/3壘),第3局(1壘/2壘/3壘),第4局(1壘/2壘/3壘),總分\n';
 
@@ -685,7 +744,6 @@
         let t2_r4 = `"${document.getElementById('runner-t2-4-1').value || '-'}/${document.getElementById('runner-t2-4-2').value || '-'}/${document.getElementById('runner-t2-4-3').value || '-'}"`;
         csvContent += `"",殘壘背號,${t2_r1},${t2_r2},${t2_r3},${t2_r4},""\n`;
 
-        // 觸發下載
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         const url = URL.createObjectURL(blob);
