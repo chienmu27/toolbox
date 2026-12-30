@@ -2,11 +2,12 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 加入 viewport 參數，禁止非必要縮放以維持最佳觸控回饋 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>樂樂棒球即時成績記錄看板</title>
     <style>
         :root {
-            --primary-bg: #f9f9f9;
+            --primary-bg: #f4f6f8;
             --border-color: #333;
             --active-color: #ffeb3b; /* 壘包高亮黃色 */
             --danger-red: #d32f2f;
@@ -14,11 +15,17 @@
             --select-blue: #0288d1; /* 當前選定目標壘包/儲存格高亮藍 */
         }
 
+        * {
+            box-sizing: border-box;
+            touch-action: manipulation; /* 消除行動端點擊延遲 */
+            -webkit-tap-highlight-color: transparent;
+        }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             background-color: var(--primary-bg);
             margin: 0;
-            padding: 15px;
+            padding: 10px;
             color: #222;
         }
 
@@ -26,9 +33,9 @@
             max-width: 1050px;
             margin: 0 auto;
             background: #fff;
-            padding: 20px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border-radius: 10px;
         }
 
         /* 頂部控制與記分區塊 */
@@ -36,25 +43,28 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 20px;
-            border-bottom: 2px solid #ddd;
-            padding-bottom: 20px;
+            gap: 16px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 16px;
         }
 
         .table-wrapper {
             flex: 1;
-            overflow-x: auto;
+            width: 100%;
+            overflow-x: auto; /* 手機端表格超出時可橫向滑動，不破壞全頁佈局 */
+            -webkit-overflow-scrolling: touch;
         }
 
         table.score-table {
             width: 100%;
+            min-width: 580px; /* 保證表格在小螢幕上不會擠成一團 */
             border-collapse: collapse;
             text-align: center;
         }
 
         table.score-table th, table.score-table td {
             border: 1px solid var(--border-color);
-            padding: 5px 4px;
+            padding: 6px 3px;
             font-size: 14px;
         }
 
@@ -62,12 +72,13 @@
 
         .team-name-input {
             width: 70px;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: bold;
             text-align: center;
             border: 1px dashed #aaa;
             background: #fff;
-            padding: 2px;
+            padding: 3px 0;
+            border-radius: 4px;
         }
 
         /* 可點選記分的儲存格樣式 */
@@ -78,12 +89,10 @@
             background-color: #fff;
             transition: all 0.15s;
             user-select: none;
-            width: 75px;
+            width: 70px;
         }
 
-        .score-cell:hover {
-            background-color: #f1f8e9;
-        }
+        .score-cell:hover { background-color: #f1f8e9; }
 
         /* 選中時的高亮邊框 */
         .score-cell.active-cell {
@@ -99,7 +108,7 @@
         }
 
         .runner-cell-input {
-            width: 20px;
+            width: 22px;
             text-align: center;
             font-size: 12px;
             border: none;
@@ -109,20 +118,21 @@
 
         /* 加減分操作面板 */
         .control-panel {
-            width: 230px;
+            width: 220px;
+            flex-shrink: 0;
             display: flex;
             flex-direction: column;
             gap: 8px;
-            background-color: #fdfdfd;
+            background-color: #fbfbfb;
             padding: 12px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
+            border: 1px solid #dcdcdc;
+            border-radius: 8px;
         }
 
         .target-box {
             background: #e3f2fd;
-            padding: 6px;
-            border-radius: 4px;
+            padding: 8px 6px;
+            border-radius: 5px;
             text-align: center;
             font-weight: bold;
             color: #0d47a1;
@@ -136,16 +146,19 @@
         }
 
         .btn {
-            width: 48px;
-            height: 38px;
-            font-size: 20px;
+            flex: 1;
+            height: 42px;
+            font-size: 22px;
             font-weight: bold;
             cursor: pointer;
-            border-radius: 4px;
+            border-radius: 5px;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: transform 0.1s, background-color 0.15s;
         }
+
+        .btn:active { transform: scale(0.96); }
 
         .btn-plus {
             border: 2px solid var(--danger-red);
@@ -161,59 +174,59 @@
 
         .btn-reset {
             background: #fff;
-            border: 1.5px solid #555;
-            padding: 6px 10px;
+            border: 1.5px solid #666;
             font-size: 14px;
             cursor: pointer;
             font-weight: bold;
-            border-radius: 4px;
+            border-radius: 5px;
+            color: #333;
         }
 
         .btn-export {
             background-color: #2e7d32;
             color: white;
             border: none;
-            padding: 9px 10px;
+            padding: 10px 8px;
             font-size: 14px;
             font-weight: bold;
             cursor: pointer;
-            border-radius: 4px;
+            border-radius: 5px;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
             margin-top: 4px;
-            transition: all 0.15s;
+            transition: background 0.15s;
         }
         .btn-export:hover { background-color: #1b5e20; }
+        .btn-export:active { transform: scale(0.98); }
 
-        /* 防誤觸：兩按鈕間的安全分隔線 */
+        /* 防誤觸分隔線 */
         .btn-divider {
             border: none;
-            border-top: 1px dashed #e0e0e0;
-            margin: 12px 0 4px 0;
+            border-top: 1px dashed #ccc;
+            margin: 10px 0 2px 0;
         }
 
-        /* 全部清除按鈕（加大上方 margin 避開誤觸） */
+        /* 全部清除按鈕 */
         .btn-clear-all {
             background-color: #fff;
             color: #d32f2f;
             border: 1.5px solid #d32f2f;
-            padding: 7px 10px;
+            padding: 8px 10px;
             font-size: 13px;
             font-weight: bold;
             cursor: pointer;
-            border-radius: 4px;
+            border-radius: 5px;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 5px;
-            margin-top: 8px; /* 加大間距 */
-            transition: all 0.2s;
+            margin-top: 8px;
+            transition: background 0.2s;
         }
-        .btn-clear-all:hover {
-            background-color: #ffebee;
-        }
+        .btn-clear-all:hover { background-color: #ffebee; }
+        .btn-clear-all:active { transform: scale(0.98); }
 
         .hint-text {
             font-size: 12px;
@@ -225,25 +238,26 @@
             display: flex;
             justify-content: space-around;
             align-items: center;
-            margin-top: 25px;
+            margin-top: 20px;
             flex-wrap: wrap;
             gap: 20px;
         }
 
-        /* 菱形棒球場地 */
+        /* 菱形棒球場地容器 */
         .diamond-wrapper {
             position: relative;
-            width: 380px;
-            height: 380px;
+            width: 320px;
+            height: 320px;
+            margin: 0 auto;
         }
 
         .diamond-line {
-            width: 240px;
-            height: 240px;
+            width: 200px;
+            height: 200px;
             border: 3px solid #222;
             position: absolute;
-            top: 70px;
-            left: 70px;
+            top: 60px;
+            left: 60px;
             transform: rotate(45deg);
         }
 
@@ -253,7 +267,7 @@
             display: flex;
             border: 2px solid #222;
             background: #fff;
-            border-radius: 4px;
+            border-radius: 5px;
             overflow: hidden;
             font-weight: bold;
             font-size: 14px;
@@ -263,17 +277,17 @@
             user-select: none;
         }
 
-        .base-box:hover { box-shadow: 0 0 8px rgba(0,0,0,0.3); }
+        .base-box:hover { box-shadow: 0 0 8px rgba(0,0,0,0.25); }
 
         .base-title {
-            padding: 5px 8px;
+            padding: 6px 9px;
             background: #f0f0f0;
             border-right: 1px solid #222;
         }
 
         .base-runner {
-            padding: 5px 12px;
-            min-width: 18px;
+            padding: 6px 12px;
+            min-width: 20px;
             text-align: center;
         }
 
@@ -287,18 +301,19 @@
             box-shadow: 0 0 10px var(--select-blue);
         }
 
-        #home-base { bottom: 15px; left: 50%; transform: translateX(-50%); cursor: default; }
-        #base-1 { right: 10px; top: 50%; transform: translateY(-50%); }
-        #base-2 { top: 15px; left: 50%; transform: translateX(-50%); }
-        #base-3 { left: 10px; top: 50%; transform: translateY(-50%); }
+        #home-base { bottom: 10px; left: 50%; transform: translateX(-50%); cursor: default; }
+        #base-1 { right: 5px; top: 50%; transform: translateY(-50%); }
+        #base-2 { top: 10px; left: 50%; transform: translateX(-50%); }
+        #base-3 { left: 5px; top: 50%; transform: translateY(-50%); }
 
         /* 1~9棒按鈕區塊 */
         .keypad-container {
             border: 2px solid #d32f2f;
-            border-radius: 6px;
-            padding: 15px;
-            background-color: #fff9f9;
+            border-radius: 8px;
+            padding: 14px;
+            background-color: #fffafa;
             width: 320px;
+            margin: 0 auto;
         }
 
         .keypad-title {
@@ -324,10 +339,10 @@
 
         .btn-batter {
             background-color: #ffffff;
-            border: 1.5px solid #555;
-            border-radius: 4px;
+            border: 1.5px solid #666;
+            border-radius: 5px;
             padding: 10px 0;
-            font-size: 16px;
+            font-size: 17px;
             font-weight: bold;
             cursor: pointer;
             transition: all 0.15s;
@@ -339,18 +354,115 @@
             color: #d32f2f;
         }
 
-        .btn-batter:active { transform: scale(0.95); }
+        .btn-batter:active { transform: scale(0.93); background-color: #ffcdd2; }
 
         .btn-clear-runner {
-            background-color: #eee;
+            background-color: #f0f0f0;
             border: 1.5px solid #888;
-            border-radius: 4px;
+            border-radius: 5px;
             font-size: 13px;
             font-weight: bold;
             cursor: pointer;
-            color: #555;
+            color: #444;
         }
         .btn-clear-runner:hover { background-color: #e0e0e0; color: #000; }
+        .btn-clear-runner:active { transform: scale(0.93); }
+
+        /* ========================================================= */
+        /* RWD 響應式優化（針對 平板與手機版面）                      */
+        /* ========================================================= */
+
+        /* 平板直向與手機螢幕（螢幕寬度小於 768px） */
+        @media screen and (max-width: 768px) {
+            body {
+                padding: 6px;
+            }
+
+            .container {
+                padding: 12px;
+                border-radius: 6px;
+            }
+
+            /* 頂部排版改為垂直堆疊 */
+            .top-section {
+                flex-direction: column;
+                gap: 12px;
+            }
+
+            /* 右側控制面板在手機上橫向滿版展開 */
+            .control-panel {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+                padding: 10px;
+            }
+
+            .target-box {
+                grid-column: span 2;
+                font-size: 15px;
+                padding: 10px;
+            }
+
+            .btn-group {
+                grid-column: span 2;
+                gap: 10px;
+            }
+
+            .btn {
+                height: 46px; /* 加大手機觸控高度 */
+                font-size: 24px;
+            }
+
+            .btn-reset {
+                font-size: 16px;
+            }
+
+            .btn-export {
+                grid-column: 1 / 2;
+                margin-top: 0;
+                height: 42px;
+            }
+
+            .btn-divider {
+                display: none; /* 手機端改並排，隱藏垂直分隔線 */
+            }
+
+            .btn-clear-all {
+                grid-column: 2 / 3;
+                margin-top: 0;
+                height: 42px;
+            }
+
+            /* 中下球場與鍵盤在手機上自適應置中 */
+            .field-section {
+                flex-direction: column;
+                margin-top: 15px;
+                gap: 15px;
+            }
+
+            .diamond-wrapper {
+                width: 290px;
+                height: 290px;
+            }
+
+            .diamond-line {
+                width: 180px;
+                height: 180px;
+                top: 55px;
+                left: 55px;
+            }
+
+            .keypad-container {
+                width: 100%;
+                max-width: 360px;
+            }
+
+            .btn-batter {
+                padding: 12px 0; /* 加大手指點選面積 */
+                font-size: 18px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -358,18 +470,18 @@
 <div class="container">
     <!-- 頂部區塊 -->
     <div class="top-section">
-        <!-- 局數與殘壘整合紀錄表 -->
+        <!-- 局數與殘壘整合紀錄表 (手機上支援滑動不跑版) -->
         <div class="table-wrapper">
             <table class="score-table">
                 <thead>
                     <tr>
-                        <th style="width: 50px;">鎖定</th>
+                        <th style="width: 48px;">鎖定</th>
                         <th style="width: 70px;"></th>
                         <th colspan="3"><input type="checkbox" id="lock-1" onchange="toggleLock(1)"></th>
                         <th colspan="3"><input type="checkbox" id="lock-2" onchange="toggleLock(2)"></th>
                         <th colspan="3"><input type="checkbox" id="lock-3" onchange="toggleLock(3)"></th>
                         <th colspan="3"><input type="checkbox" id="lock-4" onchange="toggleLock(4)"></th>
-                        <th style="width: 60px;"></th>
+                        <th style="width: 55px;"></th>
                     </tr>
                     <tr>
                         <th>隊名</th>
@@ -454,31 +566,29 @@
                 </tbody>
             </table>
             <div class="hint-text" style="color: blue; margin-top: 6px;">
-                ★ 點選上方表格成績欄位，再按右側按鈕調整分數；該局結束可勾選上方核取方塊鎖定。
+                ★ 點選上方表格成績欄位，再按操作面板調整分數；該局結束可勾選上方核取方塊鎖定。
             </div>
         </div>
 
-        <!-- 右側操作面板 (加減分、匯出 & 全部清除) -->
+        <!-- 右側操作面板 (響應式自動適應手機與桌面) -->
         <div class="control-panel">
             <div class="target-box" id="active-target-text">當前操作：63隊 (第1局)</div>
             
             <div class="btn-group">
                 <button class="btn btn-plus" onclick="adjustActiveScore(1)">+</button>
                 <button class="btn btn-minus" onclick="adjustActiveScore(-1)">-</button>
-                <button class="btn-reset" onclick="resetActiveScore()">歸零</button>
+                <button class="btn btn-reset" onclick="resetActiveScore()">歸零</button>
             </div>
-
-            <hr style="border: none; border-top: 1px solid #ddd; margin: 3px 0;">
 
             <!-- 下載 Excel 按鈕 -->
             <button class="btn-export" onclick="exportToExcel()">
-                📥 下載 Excel 記錄表
+                📥 下載 Excel
             </button>
 
-            <!-- 防誤觸分隔線 -->
+            <!-- 防誤觸分隔線 (電腦版顯示) -->
             <hr class="btn-divider">
 
-            <!-- 全部清除按鈕（間距已加大） -->
+            <!-- 全部清除按鈕 -->
             <button class="btn-clear-all" onclick="resetAllMatchData()">
                 🗑️ 全部清除
             </button>
@@ -533,8 +643,8 @@
                 <button class="btn-batter" onclick="assignRunnerNumber('9')">9</button>
                 <button class="btn-clear-runner" onclick="clearRunnerNumber()">清空</button>
             </div>
-            <div class="hint-text" style="color: #555; margin-top: 10px;">
-                ★ 點擊球場上的「壘包」，再點選下方號碼，背號將自動帶入該局殘壘表並點亮壘包。
+            <div class="hint-text" style="color: #666; margin-top: 10px;">
+                ★ 點擊球場上的「壘包」，再點選號碼，背號將自動帶入該局殘壘表並點亮壘包。
             </div>
         </div>
     </div>
@@ -558,18 +668,15 @@
         const confirmReset = confirm("⚠️ 確定要清除整場比賽所有記錄嗎？\n\n這將會：\n1. 所有局數得分歸零\n2. 清空所有殘壘號碼與壘包\n3. 解除所有局數鎖定");
         if (!confirmReset) return;
 
-        // 1. 各局得分重設為 0
         gameState.scores.t1 = [0, 0, 0, 0];
         gameState.scores.t2 = [0, 0, 0, 0];
 
-        // 2. 解除所有局數鎖定
         for (let i = 1; i <= 4; i++) {
             gameState.locked[i] = false;
             const lockCheck = document.getElementById(`lock-${i}`);
             if (lockCheck) lockCheck.checked = false;
         }
 
-        // 3. 清空所有殘壘輸入欄位
         for (let inn = 1; inn <= 4; inn++) {
             for (let b = 1; b <= 3; b++) {
                 const r1 = document.getElementById(`runner-t1-${inn}-${b}`);
@@ -579,11 +686,9 @@
             }
         }
 
-        // 4. 重設選中狀態至 第1隊 第1局 第1壘
         selectScoreCell('t1', 1);
         selectTargetBase(1);
 
-        // 5. 刷新畫面顯示
         refreshScoreDisplay();
         refreshDiamondRunners();
     }
@@ -593,10 +698,8 @@
         gameState.activeTeam = team;
         gameState.activeInning = inning;
 
-        // 清除舊有選中效果
         document.querySelectorAll('.score-cell').forEach(cell => cell.classList.remove('active-cell'));
         
-        // 加上目前選中效果
         const cell = document.getElementById(`score-${team}-${inning}`);
         if (cell) cell.classList.add('active-cell');
 
@@ -604,7 +707,7 @@
         refreshDiamondRunners();
     }
 
-    // 更新右側控制面板的當前操作提示
+    // 更新操作提示字樣
     function updateActiveTargetText() {
         const teamName = document.getElementById(`name-${gameState.activeTeam}`).value || (gameState.activeTeam === 't1' ? '隊伍1' : '隊伍2');
         document.getElementById('active-target-text').innerText = `當前操作：${teamName} (第${gameState.activeInning}局)`;
@@ -740,7 +843,6 @@
         let csvContent = '\uFEFF';
         csvContent += '隊名,項目,第1局(1壘/2壘/3壘),第2局(1壘/2壘/3壘),第3局(1壘/2壘/3壘),第4局(1壘/2壘/3壘),總分\n';
 
-        // 隊伍 1 得分與殘壘
         csvContent += `"${t1}",得分,${gameState.scores.t1[0]},${gameState.scores.t1[1]},${gameState.scores.t1[2]},${gameState.scores.t1[3]},${document.getElementById('total-t1').innerText}\n`;
         
         let t1_r1 = `"${document.getElementById('runner-t1-1-1').value || '-'}/${document.getElementById('runner-t1-1-2').value || '-'}/${document.getElementById('runner-t1-1-3').value || '-'}"`;
@@ -749,7 +851,6 @@
         let t1_r4 = `"${document.getElementById('runner-t1-4-1').value || '-'}/${document.getElementById('runner-t1-4-2').value || '-'}/${document.getElementById('runner-t1-4-3').value || '-'}"`;
         csvContent += `"",殘壘背號,${t1_r1},${t1_r2},${t1_r3},${t1_r4},""\n`;
 
-        // 隊伍 2 得分與殘壘
         csvContent += `"${t2}",得分,${gameState.scores.t2[0]},${gameState.scores.t2[1]},${gameState.scores.t2[2]},${gameState.scores.t2[3]},${document.getElementById('total-t2').innerText}\n`;
         
         let t2_r1 = `"${document.getElementById('runner-t2-1-1').value || '-'}/${document.getElementById('runner-t2-1-2').value || '-'}/${document.getElementById('runner-t2-1-3').value || '-'}"`;
