@@ -10,39 +10,51 @@
     --highlight: #e0f2fe;
     --selected-bg: #bae6fd;
     --primary: #2563eb;
+    --accent: #059669;
   }
   * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; }
   body { margin: 0; padding: 12px; background: #f8fafc; color: #111; user-select: none; }
-  .app-container { max-width: 1100px; margin: 0 auto; background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  .app-container { max-width: 1150px; margin: 0 auto; background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
 
   /* 導覽工具列 */
   .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; padding-bottom: 10px; border-bottom: 2px solid var(--border-color); }
   .toolbar-group { display: flex; align-items: center; gap: 8px; font-weight: bold; }
-  select, button { font-size: 15px; padding: 6px 12px; border: 1px solid #777; border-radius: 4px; }
+  select, button, textarea { font-size: 15px; padding: 6px 12px; border: 1px solid #777; border-radius: 4px; }
   button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: bold; }
   button:hover { opacity: 0.9; }
-  button.btn-accent { background: #059669; }
+  button.btn-accent { background: var(--accent); }
+  button.btn-gray { background: #475569; }
 
-  /* 主記錄表格佈局 */
-  .record-view { display: grid; grid-template-columns: 290px 1fr; border: 2px solid var(--border-color); }
+  /* 主記錄介面 */
+  .record-view { display: grid; grid-template-columns: 310px 1fr; border: 2px solid var(--border-color); }
 
   /* 左側名單 */
   .lineup-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; }
-  .lineup-table th, .lineup-table td { border: 1px solid var(--border-color); padding: 8px 4px; }
+  .lineup-table th, .lineup-table td { border: 1px solid var(--border-color); padding: 5px 3px; }
   .lineup-table th { background: #fff; }
   
-  /* 需求 4：只有紅框處為「打序」 */
   .th-batting-order {
-    border: 2px solid #e11d48 !important;
-    color: #e11d48;
-    font-weight: 900;
+    border: 1px solid var(--border-color) !important;
+    color: #111 !important;
+    font-weight: bold;
   }
   
   .lineup-row { cursor: pointer; }
   .lineup-row:hover { background: var(--highlight); }
   .lineup-row.active { background: var(--selected-bg); font-weight: bold; }
 
-  /* 可拖曳的打序方塊 */
+  /* 下拉選擇選手與守位 */
+  .player-select, .pos-select {
+    width: 95%;
+    font-size: 14px;
+    padding: 3px 2px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+  }
+
+  /* 可拖曳的打序號碼 */
   .order-drag-tag {
     display: inline-block;
     width: 26px;
@@ -56,15 +68,16 @@
   }
   .order-drag-tag:active { cursor: grabbing; background: #cbd5e1; }
 
-  /* 右側操作面板 */
+  /* 右側主面板 */
   .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
 
-  /* 上方記錄卡 (出局、得分、打席) */
+  /* 頂部四欄控制區：局數/打席(85px) + 出局、得分、壘位 (3 等分) */
   .top-control-grid {
     display: grid;
-    grid-template-columns: 85px 120px 120px 140px;
+    grid-template-columns: 85px repeat(3, 1fr);
     border-bottom: 2px solid var(--border-color);
     background: #fff;
+    min-height: 95px;
   }
   .grid-col {
     border-right: 1px solid var(--border-color);
@@ -73,10 +86,23 @@
     align-items: center;
     justify-content: flex-start;
   }
+  
+  /* 本次修改：最右側儲存格完全上下合併 */
+  .grid-col-merged {
+    border-right: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    background: #fff;
+  }
+
   .grid-header {
     width: 100%;
-    text-align: center;
-    padding: 6px 0;
+    height: 33px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-weight: bold;
     border-bottom: 1px solid var(--border-color);
     background: #fff;
@@ -91,10 +117,10 @@
     width: 100%;
   }
 
-  /* 出局槽（可放置拖曳號碼） */
+  /* 出局槽（支援拖曳放開） */
   .out-slots-box { display: flex; gap: 4px; }
   .out-slot {
-    width: 24px;
+    width: 26px;
     height: 34px;
     border: 1px solid var(--border-color);
     display: flex;
@@ -108,10 +134,10 @@
   .out-slot.drag-over { background: #fef08a; border-style: dashed; }
 
   /* 得分加減步進器 */
-  .score-stepper { display: flex; align-items: center; gap: 6px; }
+  .score-stepper { display: flex; align-items: center; gap: 8px; }
   .step-btn {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border: 1px solid var(--border-color);
     background: #fff;
     color: #111;
@@ -123,12 +149,12 @@
     cursor: pointer;
   }
   .step-btn:hover { background: #f1f5f9; }
-  .score-val { font-size: 18px; font-weight: bold; min-width: 24px; text-align: center; }
+  .score-val { font-size: 20px; font-weight: bold; min-width: 24px; text-align: center; }
 
   /* 三個壘位菱形 */
-  .diamond-btn { cursor: pointer; }
+  .diamond-btn { cursor: pointer; transition: fill 0.15s ease; }
 
-  /* 球場落點區 */
+  /* 球場圖落點 */
   .field-container { position: relative; flex: 1; min-height: 460px; display: flex; align-items: center; justify-content: center; padding: 10px; background: #fff; }
   .field-container svg { width: 100%; max-width: 460px; height: auto; cursor: crosshair; }
 
@@ -149,23 +175,46 @@
   }
   .ball-type-btns { display: flex; gap: 10px; margin-top: 10px; }
   .btn-ball { padding: 8px 16px; font-size: 15px; border-radius: 4px; }
-  .btn-ground { background: #0284c7; } /* 滾地球 */
-  .btn-fly { background: #d97706; }    /* 飛球 */
+  .btn-ground { background: #0284c7; }
+  .btn-fly { background: #d97706; }
 
   /* 備註欄 */
   .note-bar { display: flex; border-top: 1px solid var(--border-color); }
   .note-label { width: 85px; padding: 8px; text-align: center; border-right: 1px solid var(--border-color); font-weight: bold; }
   .note-input { flex: 1; border: none; padding: 8px 12px; outline: none; font-size: 14px; }
 
-  /* 全場大表 (介面二) */
+  /* 名單整批貼入彈跳視窗 */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(0,0,0,0.45);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .roster-modal {
+    background: #fff;
+    width: 90%;
+    max-width: 720px;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+  .roster-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 15px 0; }
+  .roster-grid textarea { width: 100%; height: 200px; resize: vertical; font-size: 13px; line-height: 1.5; }
+
+  /* 全場統計大表 */
   #summaryView { display: none; }
   .summary-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 12px; }
   .summary-table th, .summary-table td { border: 1px solid #111; padding: 4px 2px; }
   .summary-fields-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 15px; }
   .mini-field-card { border: 1px solid #444; padding: 3px; text-align: center; background: #fff; }
+  .sub-name-tag { font-size: 11px; font-weight: bold; color: #1e3a8a; margin-bottom: 2px; }
+  .sub-changed { color: #dc2626 !important; background: #fee2e2; border-radius: 2px; padding: 1px 2px; }
 
   @media print {
-    .toolbar, #recordView { display: none !important; }
+    .toolbar, #recordView, .modal-backdrop { display: none !important; }
     #summaryView { display: block !important; }
   }
 </style>
@@ -173,7 +222,7 @@
 <body>
 
 <div class="app-container">
-  <!-- 上方導航工具列 -->
+  <!-- 導航工具列 -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
@@ -189,8 +238,8 @@
       </select>
     </div>
 
-    <!-- 需求 4：統一改為「打席」按鈕 -->
     <div class="toolbar-group">
+      <button class="btn-gray" onclick="openRosterModal()">📋 貼入全隊名單</button>
       <button onclick="navigatePA(-1)">上一打席</button>
       <button class="btn-accent" onclick="navigatePA(1)">下一打席 ❯</button>
     </div>
@@ -208,32 +257,31 @@
       <table class="lineup-table">
         <thead>
           <tr>
-            <th style="width: 50px;">守位</th>
+            <th style="width: 65px;">守位</th>
             <th id="teamNameHeader">單數隊</th>
-            <!-- 需求 4：只有此處為紅框「打序」 -->
-            <th class="th-batting-order" style="width: 50px;">打序</th>
+            <th class="th-batting-order" style="width: 48px;">打序</th>
           </tr>
         </thead>
         <tbody id="lineupTableBody">
-          <!-- 動態生成 9 位打者 -->
+          <!-- 動態載入 9 位打者下拉選單 -->
         </tbody>
       </table>
     </div>
 
     <!-- 右側面板 -->
     <div class="action-panel">
-      <!-- 上方記錄控制區塊 (依最新截圖排列) -->
+      <!-- 頂部控制區塊 -->
       <div class="top-control-grid">
-        <!-- 局數與打席資訊 -->
+        <!-- 局數與打席 -->
         <div class="grid-col">
           <div class="grid-header" id="curInningTitle">1 局 ▲</div>
           <div class="grid-content" style="flex-direction: column;">
-            <div style="font-size: 13px; color: #444;">打席</div>
+            <div style="font-size: 12px; color: #555;">打席</div>
             <div style="font-size: 20px; font-weight: bold;" id="curPANumber">1</div>
           </div>
         </div>
 
-        <!-- 需求 1 & 2：出局區（支援拖曳打序至空格） -->
+        <!-- 欄 1：出局 -->
         <div class="grid-col">
           <div class="grid-header">出局</div>
           <div class="grid-content" style="flex-direction: column; gap: 4px;">
@@ -243,11 +291,11 @@
               <div class="out-slot" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, 2)" onclick="clearOutSlot(2)"></div>
               <div class="out-slot" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, 3)" onclick="clearOutSlot(3)"></div>
             </div>
-            <span style="font-size: 10px; color: #888;">可拖曳打序入格 / 點擊清除</span>
+            <span style="font-size: 10px; color: #888;">可拖曳打序入格/點擊清除</span>
           </div>
         </div>
 
-        <!-- 需求 1 & 3：得分區 (+ & - 按鈕) -->
+        <!-- 欄 2：得分 -->
         <div class="grid-col">
           <div class="grid-header">得分</div>
           <div class="grid-content">
@@ -259,16 +307,16 @@
           </div>
         </div>
 
-        <!-- 壘位狀態 (品字菱形) -->
-        <div class="grid-col" style="border-right: none;">
-          <div class="grid-header" style="font-size: 13px;">壘位狀態 (點擊反黑)</div>
-          <div class="grid-content">
-            <svg width="110" height="70" viewBox="0 0 160 100">
-              <polygon id="base2" class="diamond-btn" points="80,10 98,28 80,46 62,28" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(2)"/>
-              <polygon id="base3" class="diamond-btn" points="36,46 54,64 36,82 18,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(3)"/>
-              <polygon id="base1" class="diamond-btn" points="124,46 142,64 124,82 106,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(1)"/>
-            </svg>
-          </div>
+        <!-- 欄 3：壘位（上下完整合併之單一大型儲存格，並放大壘包） -->
+        <div class="grid-col-merged">
+          <svg width="160" height="105" viewBox="0 0 160 100">
+            <!-- 二壘 (頂) -->
+            <polygon id="base2" class="diamond-btn" points="80,10 98,28 80,46 62,28" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(2)"/>
+            <!-- 三壘 (左) -->
+            <polygon id="base3" class="diamond-btn" points="36,46 54,64 36,82 18,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(3)"/>
+            <!-- 一壘 (右) -->
+            <polygon id="base1" class="diamond-btn" points="124,46 142,64 124,82 106,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(1)"/>
+          </svg>
         </div>
       </div>
 
@@ -281,7 +329,7 @@
           <g id="hitMarkersGroup"></g>
         </svg>
 
-        <!-- 需求 5：球種選擇對話框 (滾地球 / 飛球) -->
+        <!-- 球種選擇對話框 (滾地球 / 飛球) -->
         <div id="ballTypeModal" class="ball-type-modal">
           <div style="font-weight: bold; font-size: 14px;">請選擇打擊形式</div>
           <div class="ball-type-btns">
@@ -310,54 +358,62 @@
   </div>
 </div>
 
+<!-- 彈出式：全隊名單貼入視窗 -->
+<div id="rosterModal" class="modal-backdrop">
+  <div class="roster-modal">
+    <h3 style="margin-top: 0;">📋 貼入兩隊全體學生名單</h3>
+    <p style="font-size: 13px; color: #555;">可直接複製 Excel、Word 或通訊錄貼入（每行一人，或以逗號、空格隔開）：</p>
+    <div class="roster-grid">
+      <div>
+        <label style="font-weight:bold;">先攻隊 (單數隊) 學生名單：</label>
+        <textarea id="awayRosterInput"></textarea>
+      </div>
+      <div>
+        <label style="font-weight:bold;">後攻隊 (雙數隊) 學生名單：</label>
+        <textarea id="homeRosterInput"></textarea>
+      </div>
+    </div>
+    <div style="text-align: right; display: flex; justify-content: flex-end; gap: 10px;">
+      <button class="btn-gray" onclick="closeRosterModal()">取消</button>
+      <button class="btn-accent" onclick="saveRosterModal()">確認儲存名單</button>
+    </div>
+  </div>
+</div>
+
 <script>
-/** 兩隊隊員陣容 */
-const teams = {
-  away: {
-    name: "單數隊",
-    players: [
-      { pos: "LF", name: "何晶晶" },
-      { pos: "1B", name: "陳小華" },
-      { pos: "RF", name: "黃一美" },
-      { pos: "C",  name: "張阿明" },
-      { pos: "3B", name: "鄭可愛" },
-      { pos: "SS", name: "郝美麗" },
-      { pos: "CF", name: "謝平安" },
-      { pos: "2B", name: "莊帥"   },
-      { pos: "P",  name: "劉有樂" }
-    ]
-  },
-  home: {
-    name: "雙數隊",
-    players: [
-      { pos: "LF", name: "林志豪" },
-      { pos: "1B", name: "王大明" },
-      { pos: "RF", name: "李小龍" },
-      { pos: "C",  name: "陳金鋒" },
-      { pos: "3B", name: "張育成" },
-      { pos: "SS", name: "周思齊" },
-      { pos: "CF", name: "郭天信" },
-      { pos: "2B", name: "高宇杰" },
-      { pos: "P",  name: "王建民" }
-    ]
-  }
+const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P", "自由", "DH"];
+const INNING_NAMES = ["1 局 ▲", "1 局 ▼", "2 局 ▲", "2 局 ▼", "3 局 ▲", "3 局 ▼", "4 局 ▲", "4 局 ▼"];
+
+/** 兩隊學生總名冊 */
+let teamRosters = {
+  away: ["何晶晶", "陳小華", "黃一美", "張阿明", "鄭可愛", "郝美麗", "謝平安", "莊帥", "劉有樂", "林大寶", "吳小明", "許阿志"],
+  home: ["林志豪", "王大明", "李小龍", "陳金鋒", "張育成", "周思齊", "郭天信", "高宇杰", "王建民", "彭政閔", "陳晨威", "戴培峰"]
 };
 
-const INNING_NAMES = ["1 局 ▲", "1 局 ▼", "2 局 ▲", "2 局 ▼", "3 局 ▲", "3 局 ▼", "4 局 ▲", "4 局 ▼"];
+/** 8 個半局各自獨立陣容 */
+let inningLineups = Array.from({ length: 8 }, (_, inn) => {
+  const isAway = (inn % 2 === 0);
+  const roster = isAway ? teamRosters.away : teamRosters.home;
+  const defaultPos = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+  return Array.from({ length: 9 }, (__, i) => ({
+    pos: defaultPos[i] || "LF",
+    name: roster[i] || `選手${i+1}`
+  }));
+});
 
 // 當前進度狀態
 let currentInning = 0; // 0 ~ 7
-let currentPAIndex = 0; // 0 ~ 8 (當前打席索引)
-let tempClickPos = null; // 暫存落點點擊座標
+let currentPAIndex = 0; // 0 ~ 8
+let tempClickPos = null;
 
-// 核心資料結構：8 個半局，每半局 9 個打席記錄
+/** 8 個半局打席紀錄 */
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
-    b1: false, b2: false, b3: false, // 壘位反黑
-    outs: ["", "", "", ""],           // 出局者號碼 (最多4格)
-    score: 0,                         // 該打席得分
-    hitX: null, hitY: null,           // 落點
-    hitType: "",                      // "滾" 或 "飛"
+    b1: false, b2: false, b3: false,
+    outs: ["", "", "", ""],
+    score: 0,
+    hitX: null, hitY: null,
+    hitType: "",
     note: ""
   }))
 );
@@ -367,29 +423,46 @@ window.addEventListener("DOMContentLoaded", () => {
   loadCurrentPADisplay();
 });
 
-function getCurrentTeam() {
-  return (currentInning % 2 === 0) ? teams.away : teams.home;
+function isAwayInning() {
+  return (currentInning % 2 === 0);
 }
 
 /** 渲染左側名單表 */
 function renderLineupTable() {
-  const team = getCurrentTeam();
-  document.getElementById("teamNameHeader").innerText = team.name;
+  const isAway = isAwayInning();
+  const currentLineup = inningLineups[currentInning];
+  const fullRoster = isAway ? teamRosters.away : teamRosters.home;
+
+  document.getElementById("teamNameHeader").innerText = isAway ? "單數隊" : "雙數隊";
   const tbody = document.getElementById("lineupTableBody");
   tbody.innerHTML = "";
 
-  team.players.forEach((p, idx) => {
+  currentLineup.forEach((player, idx) => {
     const tr = document.createElement("tr");
     tr.className = `lineup-row ${idx === currentPAIndex ? "active" : ""}`;
     tr.onclick = (e) => {
-      // 避免拖曳時觸發整行切換
-      if (!e.target.classList.contains("order-drag-tag")) selectPA(idx);
+      if (!e.target.classList.contains("order-drag-tag") && !e.target.classList.contains("player-select") && !e.target.classList.contains("pos-select")) {
+        selectPA(idx);
+      }
     };
 
-    // 打序數字帶有 draggable 屬性
+    const posOptions = POSITIONS.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
+    let nameOptions = fullRoster.map(n => `<option value="${n}" ${n === player.name ? 'selected' : ''}>${n}</option>`).join("");
+    if (!fullRoster.includes(player.name)) {
+      nameOptions += `<option value="${player.name}" selected>${player.name}</option>`;
+    }
+
     tr.innerHTML = `
-      <td>${p.pos}</td>
-      <td style="font-weight:600;">${p.name}</td>
+      <td>
+        <select class="pos-select" onchange="changePlayerPos(${idx}, this.value)">
+          ${posOptions}
+        </select>
+      </td>
+      <td>
+        <select class="player-select" onchange="changePlayerName(${idx}, this.value)">
+          ${nameOptions}
+        </select>
+      </td>
       <td>
         <span class="order-drag-tag" draggable="true" ondragstart="handleDragStart(event, ${idx + 1})">${idx + 1}</span>
       </td>
@@ -398,20 +471,36 @@ function renderLineupTable() {
   });
 }
 
+function changePlayerName(idx, newName) {
+  inningLineups[currentInning][idx].name = newName;
+  for (let inn = currentInning + 2; inn < 8; inn += 2) {
+    if (!records[inn].some(r => r.score > 0 || r.hitX !== null)) {
+      inningLineups[inn][idx].name = newName;
+    }
+  }
+}
+
+function changePlayerPos(idx, newPos) {
+  inningLineups[currentInning][idx].pos = newPos;
+  for (let inn = currentInning + 2; inn < 8; inn += 2) {
+    if (!records[inn].some(r => r.score > 0 || r.hitX !== null)) {
+      inningLineups[inn][idx].pos = newPos;
+    }
+  }
+}
+
 function selectPA(index) {
   currentPAIndex = index;
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
-/** 切換下一打席 / 上一打席 */
 function navigatePA(step) {
   currentPAIndex = (currentPAIndex + step + 9) % 9;
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
-/** 切換半局 */
 function changeInning(innVal) {
   currentInning = parseInt(innVal, 10);
   currentPAIndex = 0;
@@ -419,33 +508,26 @@ function changeInning(innVal) {
   loadCurrentPADisplay();
 }
 
-/** 讀取並更新當前打席卡片 */
 function loadCurrentPADisplay() {
   const rec = records[currentInning][currentPAIndex];
   
-  // 更新文字標題
   document.getElementById("curInningTitle").innerText = INNING_NAMES[currentInning];
   document.getElementById("curPANumber").innerText = currentPAIndex + 1;
   document.getElementById("inningSelect").value = currentInning;
 
-  // 更新出局格
   const outSlots = document.querySelectorAll(".out-slot");
   outSlots.forEach((slot, i) => {
     slot.innerText = rec.outs[i] || "";
   });
 
-  // 更新得分計數
   document.getElementById("scoreValue").innerText = rec.score;
 
-  // 更新壘位
   updateBaseColor("base1", rec.b1);
   updateBaseColor("base2", rec.b2);
   updateBaseColor("base3", rec.b3);
 
-  // 更新備註
   document.getElementById("noteInput").value = rec.note || "";
 
-  // 繪製落點
   renderFieldMarkers();
 }
 
@@ -453,16 +535,13 @@ function loadCurrentPADisplay() {
 function handleDragStart(ev, orderNum) {
   ev.dataTransfer.setData("text/plain", orderNum);
 }
-
 function allowDrop(ev) {
   ev.preventDefault();
   ev.currentTarget.classList.add("drag-over");
 }
-
 function dragLeave(ev) {
   ev.currentTarget.classList.remove("drag-over");
 }
-
 function handleDrop(ev, slotIndex) {
   ev.preventDefault();
   ev.currentTarget.classList.remove("drag-over");
@@ -472,36 +551,30 @@ function handleDrop(ev, slotIndex) {
     loadCurrentPADisplay();
   }
 }
-
 function clearOutSlot(slotIndex) {
   records[currentInning][currentPAIndex].outs[slotIndex] = "";
   loadCurrentPADisplay();
 }
 
-/* ================= 得分增減 ================= */
+/* ================= 得分 & 壘位 ================= */
 function modifyScore(delta) {
   const rec = records[currentInning][currentPAIndex];
   rec.score = Math.max(0, rec.score + delta);
   document.getElementById("scoreValue").innerText = rec.score;
 }
-
-/* ================= 壘位切換 ================= */
 function toggleBase(baseNum) {
   const rec = records[currentInning][currentPAIndex];
-  const key = `b${baseNum}`;
-  rec[key] = !rec[key];
-  updateBaseColor(`base${baseNum}`, rec[key]);
+  rec[`b${baseNum}`] = !rec[`b${baseNum}`];
+  updateBaseColor(`base${baseNum}`, rec[`b${baseNum}`]);
 }
-
 function updateBaseColor(baseId, isFilled) {
   document.getElementById(baseId).setAttribute("fill", isFilled ? "#000" : "#fff");
 }
-
 function updateNote(val) {
   records[currentInning][currentPAIndex].note = val;
 }
 
-/* ================= 球場點擊與球種選擇 (滾 / 飛) ================= */
+/* ================= 落點記錄與球種選擇 ================= */
 function handleFieldClick(evt) {
   const svg = document.getElementById("fieldSvg");
   const rect = svg.getBoundingClientRect();
@@ -512,8 +585,6 @@ function handleFieldClick(evt) {
     x: Math.round((evt.clientX - rect.left) * scaleX),
     y: Math.round((evt.clientY - rect.top) * scaleY)
   };
-
-  // 彈出球種選擇對話框
   document.getElementById("ballTypeModal").style.display = "block";
 }
 
@@ -522,13 +593,12 @@ function confirmBallType(type) {
     const rec = records[currentInning][currentPAIndex];
     rec.hitX = tempClickPos.x;
     rec.hitY = tempClickPos.y;
-    rec.hitType = type; // "滾" 或 "飛"
+    rec.hitType = type;
   }
   document.getElementById("ballTypeModal").style.display = "none";
   renderFieldMarkers();
 }
 
-/** 繪製球場上的打席編號與滾/飛標籤 */
 function renderFieldMarkers() {
   const group = document.getElementById("hitMarkersGroup");
   group.innerHTML = "";
@@ -539,7 +609,6 @@ function renderFieldMarkers() {
       const isCur = (i === currentPAIndex);
       const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
 
-      // 圓形打席號碼底
       const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
       circle.setAttribute("cx", r.hitX);
       circle.setAttribute("cy", r.hitY);
@@ -548,7 +617,6 @@ function renderFieldMarkers() {
       circle.setAttribute("stroke", "#fff");
       circle.setAttribute("stroke-width", "2");
 
-      // 打席數字
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       text.setAttribute("x", r.hitX);
       text.setAttribute("y", r.hitY + 4);
@@ -561,7 +629,6 @@ function renderFieldMarkers() {
       g.appendChild(circle);
       g.appendChild(text);
 
-      // 滾/飛標記文字
       if (r.hitType) {
         const typeBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         typeBg.setAttribute("x", r.hitX + 13);
@@ -583,13 +650,33 @@ function renderFieldMarkers() {
         g.appendChild(typeBg);
         g.appendChild(typeText);
       }
-
       group.appendChild(g);
     }
   }
 }
 
-/* ================= 生成全場總記錄表 ================= */
+/* ================= 整批貼入名單視窗邏輯 ================= */
+function openRosterModal() {
+  document.getElementById("awayRosterInput").value = teamRosters.away.join("\n");
+  document.getElementById("homeRosterInput").value = teamRosters.home.join("\n");
+  document.getElementById("rosterModal").style.display = "flex";
+}
+function closeRosterModal() {
+  document.getElementById("rosterModal").style.display = "none";
+}
+function saveRosterModal() {
+  const parseNames = (text) => text.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
+  const newAway = parseNames(document.getElementById("awayRosterInput").value);
+  const newHome = parseNames(document.getElementById("homeRosterInput").value);
+
+  if (newAway.length > 0) teamRosters.away = newAway;
+  if (newHome.length > 0) teamRosters.home = newHome;
+
+  renderLineupTable();
+  closeRosterModal();
+}
+
+/* ================= 全場大表（自動反映換人） ================= */
 function toggleView(view) {
   if (view === 'record') {
     document.getElementById("recordView").style.display = "grid";
@@ -603,7 +690,7 @@ function toggleView(view) {
 
 function createMiniBaseSvg(b1, b2, b3) {
   return `
-    <svg style="width:34px; height:34px;" viewBox="0 0 160 100">
+    <svg style="width:32px; height:32px;" viewBox="0 0 160 100">
       <polygon points="80,10 98,28 80,46 62,28" fill="${b2 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
       <polygon points="36,46 54,64 36,82 18,64" fill="${b3 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
       <polygon points="124,46 142,64 124,82 106,64" fill="${b1 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
@@ -614,7 +701,6 @@ function createMiniBaseSvg(b1, b2, b3) {
 function buildFullSummary() {
   const container = document.getElementById("summaryTableContainer");
   
-  // 計算總得分
   const awayScores = [0, 0, 0, 0];
   const homeScores = [0, 0, 0, 0];
   for (let inn = 0; inn < 8; inn++) {
@@ -641,32 +727,53 @@ function buildFullSummary() {
     <table class="summary-table">
       <thead>
         <tr>
-          <th>守位</th><th>先攻選手</th><th>打序</th>
-          <th>1 ▲</th><th>2 ▲</th><th>3 ▲</th><th>4 ▲</th>
-          <th>守位</th><th>後攻選手</th><th>打序</th>
-          <th>1 ▼</th><th>2 ▼</th><th>3 ▼</th><th>4 ▼</th>
+          <th style="width:30px;">打序</th>
+          <th style="width:80px;">1 ▲ (先攻)</th><th style="width:80px;">2 ▲</th><th style="width:80px;">3 ▲</th><th style="width:80px;">4 ▲</th>
+          <th style="width:30px;">打序</th>
+          <th style="width:80px;">1 ▼ (後攻)</th><th style="width:80px;">2 ▼</th><th style="width:80px;">3 ▼</th><th style="width:80px;">4 ▼</th>
         </tr>
       </thead>
       <tbody>
   `;
 
   for (let i = 0; i < 9; i++) {
-    const ap = teams.away.players[i];
-    const hp = teams.home.players[i];
     html += `<tr>`;
-    html += `<td>${ap.pos}</td><td>${ap.name}</td><td><b>${i+1}</b></td>`;
+    // 先攻打序
+    html += `<td><b>${i+1}</b></td>`;
     for (let inn = 0; inn < 8; inn += 2) {
+      const p = inningLineups[inn][i];
+      const prevP = inn > 0 ? inningLineups[inn - 2][i] : null;
+      const isSub = (prevP && prevP.name !== p.name);
       const r = records[inn][i];
       const outsStr = r.outs.filter(Boolean).join(',');
       const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
-      html += `<td>${createMiniBaseSvg(r.b1, r.b2, r.b3)}<div style="font-size:10px; color:#c00;">${info || '-'}</div></td>`;
+      
+      html += `
+        <td>
+          <div class="sub-name-tag ${isSub ? 'sub-changed' : ''}">${isSub ? '換:' : ''}${p.name} (${p.pos})</div>
+          ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
+          <div style="font-size:10px; color:#c00;">${info || '-'}</div>
+        </td>
+      `;
     }
-    html += `<td>${hp.pos}</td><td>${hp.name}</td><td><b>${i+1}</b></td>`;
+
+    // 後攻打序
+    html += `<td><b>${i+1}</b></td>`;
     for (let inn = 1; inn < 8; inn += 2) {
+      const p = inningLineups[inn][i];
+      const prevP = inn > 1 ? inningLineups[inn - 2][i] : null;
+      const isSub = (prevP && prevP.name !== p.name);
       const r = records[inn][i];
       const outsStr = r.outs.filter(Boolean).join(',');
       const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
-      html += `<td>${createMiniBaseSvg(r.b1, r.b2, r.b3)}<div style="font-size:10px; color:#c00;">${info || '-'}</div></td>`;
+      
+      html += `
+        <td>
+          <div class="sub-name-tag ${isSub ? 'sub-changed' : ''}">${isSub ? '換:' : ''}${p.name} (${p.pos})</div>
+          ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
+          <div style="font-size:10px; color:#c00;">${info || '-'}</div>
+        </td>
+      `;
     }
     html += `</tr>`;
   }
@@ -674,7 +781,7 @@ function buildFullSummary() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 
-  // 繪製縮圖
+  // 繪製底部落點圖
   const miniContainer = document.getElementById("summaryMiniFields");
   miniContainer.innerHTML = "";
   for (let inn = 0; inn < 8; inn++) {
