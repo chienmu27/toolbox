@@ -12,6 +12,7 @@
     --primary: #2563eb;
     --accent: #059669;
     --gray: #475569;
+    --danger: #ef4444;
   }
   * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; touch-action: manipulation; }
   body { margin: 0; padding: 10px; background: #f8fafc; color: #111; user-select: none; }
@@ -57,13 +58,13 @@
     height: 28px;
     line-height: 28px;
     border-radius: 4px;
-    cursor: pointer;
+    cursor: grab;
     background: #f1f5f9;
     border: 1px dashed #475569;
     font-weight: bold;
     font-size: 14px;
   }
-  .order-tag:active { background: #cbd5e1; }
+  .order-tag:active { cursor: grabbing; background: #cbd5e1; }
 
   /* 右側控制面板 */
   .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
@@ -114,21 +115,60 @@
     width: 100%;
   }
 
-  /* 出局槽 */
-  .out-slots-box { display: flex; gap: 4px; }
-  .out-slot {
-    width: 26px;
-    height: 34px;
-    border: 1px solid var(--border-color);
+  /* 需求 1：全新動態出局槽區塊 */
+  .out-drop-area {
+    width: 100%;
+    height: 100%;
+    min-height: 55px;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
-    font-weight: bold;
-    background: #fff;
-    cursor: pointer;
+    padding: 4px;
+    border: 2px dashed transparent;
+    border-radius: 4px;
+    transition: background 0.15s, border-color 0.15s;
   }
-  .out-slot.drag-over { background: #fef08a; border-style: dashed; }
+  .out-drop-area.drag-over {
+    background: #fef08a;
+    border-color: #ca8a04;
+  }
+  .out-chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+  .out-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--danger);
+    color: #fff;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 3px 8px;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    transition: transform 0.1s, background 0.1s;
+  }
+  .out-chip:hover {
+    background: #dc2626;
+    transform: scale(1.05);
+  }
+  .out-chip-del {
+    font-size: 11px;
+    opacity: 0.85;
+    margin-left: 2px;
+  }
+  .out-hint-text {
+    font-size: 10px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
 
   /* 得分步進器 */
   .score-stepper { display: flex; align-items: center; gap: 8px; }
@@ -154,6 +194,10 @@
   /* 球場落點區 */
   .field-container { position: relative; flex: 1; min-height: 440px; display: flex; align-items: center; justify-content: center; padding: 8px; background: #fff; }
   .field-container svg { width: 100%; max-width: 460px; height: auto; cursor: crosshair; }
+
+  /* 需求 2：場地圖標記樣式 */
+  .hit-marker-group { cursor: pointer; }
+  .hit-marker-group:hover circle { stroke: #fbbf24; stroke-width: 3; }
 
   /* 球種選擇彈出窗 (滾 / 飛) */
   .ball-type-modal {
@@ -287,7 +331,7 @@
 
     <!-- 右側面板 -->
     <div class="action-panel">
-      <!-- 頂部控制欄：出局、得分、壘位 (等寬均分) -->
+      <!-- 頂部控制欄：出局、得分、壘位 -->
       <div class="top-control-grid">
         <!-- 局數/打席 -->
         <div class="grid-col">
@@ -298,17 +342,17 @@
           </div>
         </div>
 
-        <!-- 欄 1：出局 -->
+        <!-- 欄 1：出局（需求 1：支援動態依序產生標籤與點擊刪除） -->
         <div class="grid-col">
           <div class="grid-header">出局</div>
-          <div class="grid-content" style="flex-direction: column; gap: 3px;">
-            <div class="out-slots-box">
-              <div class="out-slot" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, 0)" onclick="clearOutSlot(0)"></div>
-              <div class="out-slot" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, 1)" onclick="clearOutSlot(1)"></div>
-              <div class="out-slot" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, 2)" onclick="clearOutSlot(2)"></div>
-              <div class="out-slot" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, 3)" onclick="clearOutSlot(3)"></div>
+          <div class="grid-content">
+            <div class="out-drop-area" id="outDropZone"
+                 ondragover="handleOutDragOver(event)" 
+                 ondragleave="handleOutDragLeave(event)" 
+                 ondrop="handleOutDrop(event)">
+              <div class="out-chips-container" id="outChipsContainer"></div>
+              <div class="out-hint-text" id="outHintText">拖曳或點擊打序至此</div>
             </div>
-            <span style="font-size: 9px; color: #64748b;">拖曳或點擊打序登記</span>
           </div>
         </div>
 
@@ -324,7 +368,7 @@
           </div>
         </div>
 
-        <!-- 欄 3：壘位（合併單一格 + 放大菱形） -->
+        <!-- 欄 3：壘位 -->
         <div class="grid-col-merged">
           <svg width="150" height="100" viewBox="0 0 160 100">
             <polygon id="base2" class="diamond-btn" points="80,10 98,28 80,46 62,28" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(2)"/>
@@ -378,7 +422,6 @@
     <h3 style="margin: 0 0 10px 0;">📋 設定兩隊 A組、B組 及 候補選手名單</h3>
     <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">依規定：A組打 1、3 局；B組打 2、4 局。每行一位選手或以逗號隔開：</p>
     
-    <!-- 先攻隊 (單數隊) -->
     <div class="roster-team-block">
       <div style="font-weight:bold; color: #1e3a8a;">【先攻隊 / 單數隊】名單設定</div>
       <div class="roster-grid-3">
@@ -397,7 +440,6 @@
       </div>
     </div>
 
-    <!-- 後攻隊 (雙數隊) -->
     <div class="roster-team-block">
       <div style="font-weight:bold; color: #047857;">【後攻隊 / 雙數隊】名單設定</div>
       <div class="roster-grid-3">
@@ -424,7 +466,10 @@
 </div>
 
 <script>
-/** 樂樂棒球標準 9 個守備位置 */
+/** 需求 1 防呆：全域防止拖曳至非放置區時觸發瀏覽器開新分頁/跳頁行為 */
+window.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
+window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
+
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
 const INNING_INFO = [
@@ -438,7 +483,6 @@ const INNING_INFO = [
   { name: "4 局 ▼", team: "home", group: "B", title: "後攻隊 (B組)" }
 ];
 
-/** 預設選手名冊庫 */
 let teamPools = {
   away: {
     A: ["何晶晶", "陳小華", "黃一美", "張阿明", "鄭可愛", "郝美麗", "謝平安", "莊帥", "劉有樂"],
@@ -452,7 +496,6 @@ let teamPools = {
   }
 };
 
-/** 8 個半局各自獨立的出場名單 (每局 9 人) */
 let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   const info = INNING_INFO[inn];
   const groupList = teamPools[info.team][info.group];
@@ -462,16 +505,15 @@ let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   }));
 });
 
-// 當前進度狀態
-let currentInning = 0; // 0 ~ 7
-let currentPAIndex = 0; // 0 ~ 8
+let currentInning = 0;
+let currentPAIndex = 0;
 let tempClickPos = null;
 
-/** 8 個半局打席成績紀錄 */
+/** records.outs 改為儲存號碼陣列 */
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
     b1: false, b2: false, b3: false,
-    outs: ["", "", "", ""],
+    outs: [],                         // 儲存出局號碼陣列，如 [3, 4]
     score: 0,
     hitX: null, hitY: null,
     hitType: "",
@@ -484,7 +526,6 @@ window.addEventListener("DOMContentLoaded", () => {
   loadCurrentPADisplay();
 });
 
-/** 渲染左側打序名單 (支援空白守位/刪除目前選擇，解除防死鎖) */
 function renderLineupTable() {
   const info = INNING_INFO[currentInning];
   const curLineup = inningLineups[currentInning];
@@ -506,24 +547,12 @@ function renderLineupTable() {
       }
     };
 
-    /* 
-      1. 守位選單排他機制：
-      只排除非空白的已選守位；加入「-- (未指定)」選項以釋放守位
-    */
-    const usedPositions = curLineup
-      .filter((p, i) => i !== idx && p.pos !== "")
-      .map(p => p.pos);
+    const usedPositions = curLineup.filter((p, i) => i !== idx && p.pos !== "").map(p => p.pos);
     const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
 
     let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
-    posOptions += availablePositions.map(p => 
-      `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`
-    ).join("");
+    posOptions += availablePositions.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
 
-    /* 
-      2. 姓名選單排他機制：
-      排除其他棒次已選姓名；A/B組各自獨立
-    */
     const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
     const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
 
@@ -569,7 +598,6 @@ function renderLineupTable() {
   });
 }
 
-/** 更改選手姓名 */
 function changePlayerName(idx, newName) {
   inningLineups[currentInning][idx].name = newName;
   for (let inn = currentInning + 4; inn < 8; inn += 4) {
@@ -580,7 +608,6 @@ function changePlayerName(idx, newName) {
   renderLineupTable();
 }
 
-/** 更改選手守位 (支援切換為空值釋放位置) */
 function changePlayerPos(idx, newPos) {
   inningLineups[currentInning][idx].pos = newPos;
   for (let inn = currentInning + 4; inn < 8; inn += 4) {
@@ -588,7 +615,6 @@ function changePlayerPos(idx, newPos) {
       inningLineups[inn][idx].pos = newPos;
     }
   }
-  // 重新渲染，此時剛釋放的守位就會立刻出現在其他棒次的下拉清單中
   renderLineupTable();
 }
 
@@ -611,7 +637,7 @@ function changeInning(innVal) {
   loadCurrentPADisplay();
 }
 
-/** 更新右上方打席狀態 */
+/** 載入當前打席資料至介面 */
 function loadCurrentPADisplay() {
   const rec = records[currentInning][currentPAIndex];
   const info = INNING_INFO[currentInning];
@@ -620,10 +646,8 @@ function loadCurrentPADisplay() {
   document.getElementById("curPANumber").innerText = currentPAIndex + 1;
   document.getElementById("inningSelect").value = currentInning;
 
-  const outSlots = document.querySelectorAll(".out-slot");
-  outSlots.forEach((slot, i) => {
-    slot.innerText = rec.outs[i] || "";
-  });
+  // 渲染動態出局標籤
+  renderOutChips();
 
   document.getElementById("scoreValue").innerText = rec.score;
 
@@ -636,37 +660,77 @@ function loadCurrentPADisplay() {
   renderFieldMarkers();
 }
 
-/* ================= 出局號碼操作 (支援拖曳與平板點擊) ================= */
+/* ================= 需求 1：出局標籤動態渲染與操作 ================= */
+function renderOutChips() {
+  const rec = records[currentInning][currentPAIndex];
+  const container = document.getElementById("outChipsContainer");
+  const hint = document.getElementById("outHintText");
+  container.innerHTML = "";
+
+  if (!rec.outs || rec.outs.length === 0) {
+    hint.style.display = "block";
+  } else {
+    hint.style.display = "none";
+    rec.outs.forEach((num) => {
+      const chip = document.createElement("span");
+      chip.className = "out-chip";
+      chip.title = "點擊刪除此出局者";
+      chip.innerHTML = `${num} <span class="out-chip-del">✕</span>`;
+      chip.onclick = (e) => {
+        e.stopPropagation();
+        removeOutNumber(num);
+      };
+      container.appendChild(chip);
+    });
+  }
+}
+
+function addOutNumber(num) {
+  const rec = records[currentInning][currentPAIndex];
+  const n = String(num);
+  // 同一號碼不能重複出現
+  if (!rec.outs.includes(n)) {
+    rec.outs.push(n);
+    renderOutChips();
+  }
+}
+
+function removeOutNumber(num) {
+  const rec = records[currentInning][currentPAIndex];
+  const n = String(num);
+  rec.outs = rec.outs.filter(x => x !== n);
+  renderOutChips();
+}
+
 function handleDragStart(ev, orderNum) {
-  ev.dataTransfer.setData("text/plain", orderNum);
+  ev.dataTransfer.setData("text/plain", String(orderNum));
 }
-function allowDrop(ev) {
+
+function handleOutDragOver(ev) {
   ev.preventDefault();
-  ev.currentTarget.classList.add("drag-over");
+  ev.stopPropagation();
+  ev.dataTransfer.dropEffect = "copy";
+  document.getElementById("outDropZone").classList.add("drag-over");
 }
-function dragLeave(ev) {
-  ev.currentTarget.classList.remove("drag-over");
-}
-function handleDrop(ev, slotIndex) {
+
+function handleOutDragLeave(ev) {
   ev.preventDefault();
-  ev.currentTarget.classList.remove("drag-over");
+  ev.stopPropagation();
+  document.getElementById("outDropZone").classList.remove("drag-over");
+}
+
+function handleOutDrop(ev) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  document.getElementById("outDropZone").classList.remove("drag-over");
   const orderNum = ev.dataTransfer.getData("text/plain");
   if (orderNum) {
-    records[currentInning][currentPAIndex].outs[slotIndex] = orderNum;
-    loadCurrentPADisplay();
+    addOutNumber(orderNum);
   }
 }
+
 function handleOrderTagClick(orderNum) {
-  const curOuts = records[currentInning][currentPAIndex].outs;
-  const emptyIndex = curOuts.findIndex(v => !v);
-  if (emptyIndex !== -1) {
-    curOuts[emptyIndex] = orderNum;
-    loadCurrentPADisplay();
-  }
-}
-function clearOutSlot(slotIndex) {
-  records[currentInning][currentPAIndex].outs[slotIndex] = "";
-  loadCurrentPADisplay();
+  addOutNumber(orderNum);
 }
 
 /* ================= 得分 & 壘位 ================= */
@@ -675,19 +739,22 @@ function modifyScore(delta) {
   rec.score = Math.max(0, rec.score + delta);
   document.getElementById("scoreValue").innerText = rec.score;
 }
+
 function toggleBase(baseNum) {
   const rec = records[currentInning][currentPAIndex];
   rec[`b${baseNum}`] = !rec[`b${baseNum}`];
   updateBaseColor(`base${baseNum}`, rec[`b${baseNum}`]);
 }
+
 function updateBaseColor(baseId, isFilled) {
   document.getElementById(baseId).setAttribute("fill", isFilled ? "#000" : "#fff");
 }
+
 function updateNote(val) {
   records[currentInning][currentPAIndex].note = val;
 }
 
-/* ================= 球場點擊與球種選擇 ================= */
+/* ================= 需求 2：球場點擊新增與點擊標籤刪除 ================= */
 function handleFieldClick(evt) {
   const svg = document.getElementById("fieldSvg");
   const rect = svg.getBoundingClientRect();
@@ -712,6 +779,19 @@ function confirmBallType(type) {
   renderFieldMarkers();
 }
 
+/** 刪除指定打席的球場標記 */
+function deleteMarker(batterIdx, evt) {
+  if (evt) {
+    evt.preventDefault();
+    evt.stopPropagation(); // 阻止冒泡觸發球場點擊新增
+  }
+  const rec = records[currentInning][batterIdx];
+  rec.hitX = null;
+  rec.hitY = null;
+  rec.hitType = "";
+  renderFieldMarkers();
+}
+
 function renderFieldMarkers() {
   const group = document.getElementById("hitMarkersGroup");
   group.innerHTML = "";
@@ -721,6 +801,13 @@ function renderFieldMarkers() {
     if (r.hitX !== null && r.hitY !== null) {
       const isCur = (i === currentPAIndex);
       const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.className = "hit-marker-group";
+      // 需求 2：再次點擊該號碼即可刪除
+      g.onclick = (e) => deleteMarker(i, e);
+
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      title.textContent = `打序 ${i+1}：點擊即可刪除此落點`;
+      g.appendChild(title);
 
       const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
       circle.setAttribute("cx", r.hitX);
@@ -877,7 +964,7 @@ function buildFullSummary() {
     for (let inn = 0; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
       const r = records[inn][i];
-      const outsStr = r.outs.filter(Boolean).join(',');
+      const outsStr = (r.outs && r.outs.length > 0) ? r.outs.join(',') : '';
       const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
       const posDisplay = p.pos ? `(${p.pos})` : '';
       
@@ -895,7 +982,7 @@ function buildFullSummary() {
     for (let inn = 1; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
       const r = records[inn][i];
-      const outsStr = r.outs.filter(Boolean).join(',');
+      const outsStr = (r.outs && r.outs.length > 0) ? r.outs.join(',') : '';
       const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
       const posDisplay = p.pos ? `(${p.pos})` : '';
       
