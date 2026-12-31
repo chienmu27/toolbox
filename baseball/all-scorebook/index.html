@@ -539,7 +539,7 @@
 <div id="rosterModal" class="modal-backdrop">
   <div class="roster-modal">
     <h3 style="margin: 0 0 10px 0;">📋 當前對戰選手名單 (A隊 & B隊)</h3>
-    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">未同步或試算表為空白時為虛擬名單；同步成功將自動載入試算表中的學生名單：</p>
+    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">格式為「姓名 守位」(如：白皓文 LF)；試算表同步後將自動填入對應守位：</p>
     
     <div class="roster-team-block">
       <div style="font-weight:bold; color: #1e3a8a;">【A隊】名單設定</div>
@@ -590,9 +590,7 @@ window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
-/** 
- * 4 組試算表真實 ID (已更新為截圖中的 ID)
- */
+/** 4 組試算表 ID */
 const BATTLE_SHEETS = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
   { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" },
@@ -602,19 +600,24 @@ const BATTLE_SHEETS = [
 
 let currentSheetIdx = 0;
 
-/** 建立乾淨的虛擬預設名冊工廠函式 */
+/** 建立乾淨的虛擬預設名冊 (含姓名與守位) */
 function createDefaultVirtualPools() {
+  const defaultPosA1 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+  const defaultPosA2 = ["3B", "SS", "CF", "2B", "P", "LF", "1B", "RF", "C"];
+  const defaultPosB1 = ["3B", "SS", "CF", "2B", "P", "LF", "1B", "RF", "C"];
+  const defaultPosB2 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+
   return {
     A: {
       name: "A隊",
-      A: ["選手A01", "選手A02", "選手A03", "選手A04", "選手A05", "選手A06", "選手A07", "選手A08", "選手A09"],
-      B: ["選手A10", "選手A11", "選手A12", "選手A13", "選手A14", "選手A15", "選手A16", "選手A17", "選手A18"],
+      A: Array.from({length: 9}, (_, i) => ({ name: `選手A0${i+1}`, pos: defaultPosA1[i] })),
+      B: Array.from({length: 9}, (_, i) => ({ name: `選手A${i+10}`, pos: defaultPosA2[i] })),
       Sub: ["A隊候補1", "A隊候補2", "A隊候補3", "A隊候補4", "A隊候補5"]
     },
     B: {
       name: "B隊",
-      A: ["選手B01", "選手B02", "選手B03", "選手B04", "選手B05", "選手B06", "選手B07", "選手B08", "選手B09"],
-      B: ["選手B10", "選手B11", "選手B12", "選手B13", "選手B14", "選手B15", "選手B16", "選手B17", "選手B18"],
+      A: Array.from({length: 9}, (_, i) => ({ name: `選手B0${i+1}`, pos: defaultPosB1[i] })),
+      B: Array.from({length: 9}, (_, i) => ({ name: `選手B${i+10}`, pos: defaultPosB2[i] })),
       Sub: ["B隊候補1", "B隊候補2", "B隊候補3", "B隊候補4", "B隊候補5"]
     }
   };
@@ -633,7 +636,7 @@ let tempClickPos = null;
 
 let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   return Array.from({ length: 9 }, (__, i) => ({
-    pos: POSITIONS[i] || "",
+    pos: "",
     name: ""
   }));
 });
@@ -693,8 +696,7 @@ function refreshInningSelectOptions() {
 }
 
 /** 
- * 將名冊填入各半局
- * forceOverride: 當切換對戰表時為 true，強制覆蓋未記錄之陣容
+ * 需求 1：將試算表中各打序的「選手姓名」與「守備位置」一併套用至陣容中
  */
 function rebuildLineupsFromPools(forceOverride = false) {
   for (let inn = 0; inn < 8; inn++) {
@@ -702,26 +704,29 @@ function rebuildLineupsFromPools(forceOverride = false) {
     const roster = teamPools[meta.teamKey][meta.groupKey];
     for (let i = 0; i < 9; i++) {
       if (forceOverride || !records[inn].some(r => r.score > 0 || r.hitX !== null)) {
-        inningLineups[inn][i].name = roster[i] || `選手${i+1}`;
-        if (!inningLineups[inn][i].pos) inningLineups[inn][i].pos = POSITIONS[i] || "";
+        const item = roster[i];
+        if (item && typeof item === "object") {
+          inningLineups[inn][i].name = item.name || `選手${i+1}`;
+          inningLineups[inn][i].pos = item.pos || "";
+        } else {
+          inningLineups[inn][i].name = item || `選手${i+1}`;
+          if (!inningLineups[inn][i].pos) inningLineups[inn][i].pos = POSITIONS[i] || "";
+        }
       }
     }
   }
 }
 
-/* ================= 核心修正：切換對戰表與同步邏輯 ================= */
 function changeBattleSheet(val) {
   currentSheetIdx = parseInt(val, 10);
-  // 切換時先重置為乾淨的虛擬預設名單，防止殘留前一個試算表的舊資料
   teamPools = createDefaultVirtualPools();
   rebuildLineupsFromPools(true);
   renderLineupTable();
   loadCurrentPADisplay();
-
-  // 立即連線同步選取的試算表
   fetchGoogleSheetRoster(true);
 }
 
+/** 試算表連線同步 */
 async function fetchGoogleSheetRoster(manual = false) {
   const sheetObj = BATTLE_SHEETS[currentSheetIdx];
   const badge = document.getElementById("syncStatusBadge");
@@ -735,18 +740,16 @@ async function fetchGoogleSheetRoster(manual = false) {
     if (!res.ok) throw new Error("HTTP error " + res.status);
     const text = await res.text();
     
-    // 解析試算表內容
     const hasData = parseAndUpdateRosterFromCSV(text);
 
     if (hasData) {
       badge.className = "sync-status sync-online";
       badge.innerText = "🟢 已同步";
-      if (manual) alert(`✅ [${sheetObj.name}] 正式名單已成功同步！`);
+      if (manual) alert(`✅ [${sheetObj.name}] 正式名單與守位已成功同步！`);
     } else {
-      // 試算表目前為空白時的處理
       badge.className = "sync-status sync-local";
       badge.innerText = "⚪ 空白試算表";
-      if (manual) alert(`ℹ️ [${sheetObj.name}] 試算表目前沒有填寫學生名單，已自動載入該表專屬的虛擬代號名單！`);
+      if (manual) alert(`ℹ️ [${sheetObj.name}] 試算表目前為空白，已自動載入該表專屬的虛擬代號名單！`);
     }
   } catch (err) {
     console.warn(`[${sheetObj.name}] 連線失敗，維持使用虛擬名單：`, err);
@@ -755,14 +758,13 @@ async function fetchGoogleSheetRoster(manual = false) {
     if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，已自動載入虛擬名單。\n(請確保該試算表已開啟「知道連結的任何人均可檢視」)`);
   }
 
-  // 強制以最新名冊刷新介面
   rebuildLineupsFromPools(true);
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
 /** 
- * 解析 CSV，回傳 boolean 表示該表是否真的包含學生名單
+ * 需求 1：解析包含「A:打序、B:A隊、C:A隊守位、D:B隊、E:B隊守位」的 5 欄 CSV
  */
 function parseAndUpdateRosterFromCSV(csv) {
   const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -774,45 +776,56 @@ function parseAndUpdateRosterFromCSV(csv) {
   };
 
   for (let i = 1; i < lines.length; i++) {
-    const parts = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
-    if (parts.length < 3) continue;
+    // 嚴謹解析逗號與雙引號
+    const parts = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let c = 0; c < lines[i].length; c++) {
+      const char = lines[i][c];
+      if (char === '"' || char === "'") inQuotes = !inQuotes;
+      else if (char === ',' && !inQuotes) {
+        parts.push(cur.trim());
+        cur = '';
+      } else {
+        cur += char;
+      }
+    }
+    parts.push(cur.trim());
+    const cleanParts = parts.map(s => s.replace(/^"|"$/g, '').trim());
+    if (cleanParts.length < 2) continue;
 
-    const orderStr = parts[0];
-    const nameA = parts[1];
-    const nameB = parts[2];
+    const orderStr = cleanParts[0];          // A欄: 打序
+    const nameA = cleanParts[1] || "";       // B欄: A隊姓名
+    const posA = (cleanParts[2] || "").toUpperCase(); // C欄: A隊守位
+    const nameB = cleanParts[3] || "";       // D欄: B隊姓名
+    const posB = (cleanParts[4] || "").toUpperCase(); // E欄: B隊守位
+
     const num = parseInt(orderStr, 10);
 
     if (!isNaN(num)) {
       if (num >= 1 && num <= 9) {
-        if (nameA) newPools.A.A.push(nameA);
-        if (nameB) newPools.B.A.push(nameB);
+        if (nameA) newPools.A.A.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.A.push({ name: nameB, pos: posB });
       } else if (num >= 10 && num <= 18) {
-        if (nameA) newPools.A.B.push(nameA);
-        if (nameB) newPools.B.B.push(nameB);
+        if (nameA) newPools.A.B.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.B.push({ name: nameB, pos: posB });
       } else {
         if (nameA) newPools.A.Sub.push(nameA);
         if (nameB) newPools.B.Sub.push(nameB);
       }
     } else {
+      // 標註為「候補」
       if (nameA) newPools.A.Sub.push(nameA);
       if (nameB) newPools.B.Sub.push(nameB);
     }
   }
 
-  // 判斷該試算表是否真的有名單
   const hasValidStudents = (newPools.A.A.length > 0 || newPools.B.A.length > 0);
   if (hasValidStudents) {
-    // 補足未滿 9 人的情況，避免空白
-    for (let i = newPools.A.A.length; i < 9; i++) newPools.A.A.push(`選手A0${i+1}`);
-    for (let i = newPools.B.A.length; i < 9; i++) newPools.B.A.push(`選手B0${i+1}`);
-    for (let i = newPools.A.B.length; i < 9; i++) newPools.A.B.push(`選手A${i+10}`);
-    for (let i = newPools.B.B.length; i < 9; i++) newPools.B.B.push(`選手B${i+10}`);
-
     teamPools.A = newPools.A;
     teamPools.B = newPools.B;
     return true;
   } else {
-    // 若該表空白，則套用乾淨的虛擬名單，絕不繼承上一張表的學生
     teamPools = createDefaultVirtualPools();
     return false;
   }
@@ -833,7 +846,9 @@ function renderLineupTable() {
   const teamObj = teamPools[meta.teamKey];
 
   const groupRoster = teamObj[meta.groupKey];
-  const eligibleRoster = [...groupRoster, ...teamObj.Sub];
+  // 提取純姓名供排他性驗證
+  const groupNames = groupRoster.map(p => (typeof p === "object" ? p.name : p));
+  const eligibleRoster = [...groupNames, ...teamObj.Sub];
 
   document.getElementById("teamNameHeader").innerText = meta.title;
   const tbody = document.getElementById("lineupTableBody");
@@ -848,17 +863,19 @@ function renderLineupTable() {
       }
     };
 
+    // 需求 2：守位維持下拉選單，且支援手動更改、排他與空白釋放
     const usedPositions = curLineup.filter((p, i) => i !== idx && p.pos !== "").map(p => p.pos);
     const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
     let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
     posOptions += availablePositions.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
 
+    // 姓名下拉選單
     const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
     const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
 
     let nameOptions = "";
     nameOptions += `<optgroup label="${meta.groupKey}組 先發">`;
-    availableNames.filter(n => groupRoster.includes(n)).forEach(n => {
+    availableNames.filter(n => groupNames.includes(n)).forEach(n => {
       nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>${n}</option>`;
     });
     nameOptions += `</optgroup>`;
@@ -908,6 +925,7 @@ function changePlayerName(idx, newName) {
   renderLineupTable();
 }
 
+/** 需求 2：在網頁上隨時手動微調守位 */
 function changePlayerPos(idx, newPos) {
   inningLineups[currentInning][idx].pos = newPos;
   for (let inn = currentInning + 4; inn < 8; inn += 4) {
@@ -1150,12 +1168,13 @@ function renderSingleMarker(container, idx, isCur) {
 
 /* ================= 名單手動設定視窗 ================= */
 function openRosterModal() {
-  document.getElementById("awayRosterAInput").value = teamPools.A.A.join("\n");
-  document.getElementById("awayRosterBInput").value = teamPools.A.B.join("\n");
+  const formatList = (arr) => arr.map(p => (typeof p === "object" ? `${p.name} ${p.pos || ''}`.trim() : p)).join("\n");
+  document.getElementById("awayRosterAInput").value = formatList(teamPools.A.A);
+  document.getElementById("awayRosterBInput").value = formatList(teamPools.A.B);
   document.getElementById("awayRosterSubInput").value = teamPools.A.Sub.join("\n");
 
-  document.getElementById("homeRosterAInput").value = teamPools.B.A.join("\n");
-  document.getElementById("homeRosterBInput").value = teamPools.B.B.join("\n");
+  document.getElementById("homeRosterAInput").value = formatList(teamPools.B.A);
+  document.getElementById("homeRosterBInput").value = formatList(teamPools.B.B);
   document.getElementById("homeRosterSubInput").value = teamPools.B.Sub.join("\n");
 
   document.getElementById("rosterModal").style.display = "flex";
@@ -1164,15 +1183,21 @@ function closeRosterModal() {
   document.getElementById("rosterModal").style.display = "none";
 }
 function saveRosterModal() {
-  const parseList = (id) => document.getElementById(id).value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
+  const parseWithPos = (id) => {
+    return document.getElementById(id).value.split(/[\n,，]+/).map(s => s.trim()).filter(Boolean).map(line => {
+      const tokens = line.split(/\s+/);
+      return { name: tokens[0], pos: (tokens[1] || "").toUpperCase() };
+    });
+  };
+  const parsePlain = (id) => document.getElementById(id).value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
 
-  teamPools.A.A = parseList("awayRosterAInput");
-  teamPools.A.B = parseList("awayRosterBInput");
-  teamPools.A.Sub = parseList("awayRosterSubInput");
+  teamPools.A.A = parseWithPos("awayRosterAInput");
+  teamPools.A.B = parseWithPos("awayRosterBInput");
+  teamPools.A.Sub = parsePlain("awayRosterSubInput");
 
-  teamPools.B.A = parseList("homeRosterAInput");
-  teamPools.B.B = parseList("homeRosterBInput");
-  teamPools.B.Sub = parseList("homeRosterSubInput");
+  teamPools.B.A = parseWithPos("homeRosterAInput");
+  teamPools.B.B = parseWithPos("homeRosterBInput");
+  teamPools.B.Sub = parsePlain("homeRosterSubInput");
 
   rebuildLineupsFromPools(true);
   renderLineupTable();
@@ -1244,6 +1269,7 @@ function buildFullSummary() {
 
   for (let i = 0; i < 9; i++) {
     html += `<tr>`;
+    // 先攻打序 (1~4局)
     html += `<td><b>${i+1}</b></td>`;
     for (let inn = 0; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
@@ -1261,6 +1287,7 @@ function buildFullSummary() {
       `;
     }
 
+    // 後攻打序 (1~4局)
     html += `<td><b>${i+1}</b></td>`;
     for (let inn = 1; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
@@ -1283,6 +1310,7 @@ function buildFullSummary() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 
+  // 底部落點圖
   const miniContainer = document.getElementById("summaryMiniFields");
   miniContainer.innerHTML = "";
   for (let inn = 0; inn < 8; inn++) {
