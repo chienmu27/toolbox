@@ -311,11 +311,11 @@
       <select id="inningSelect" onchange="changeInning(this.value)"></select>
     </div>
 
-    <!-- 需求 3：對調先後攻按鈕 -->
+    <!-- 先後攻設定 & 試算表同步 -->
     <div class="toolbar-group">
       <button class="btn-swap" onclick="toggleTeamOrder()">🔁 對調先後攻 (<span id="teamOrderLabel">先攻: A隊</span>)</button>
       <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步試算表</button>
-      <span id="syncStatusBadge" class="sync-status sync-local">⚪ 載入中...</span>
+      <span id="syncStatusBadge" class="sync-status sync-local">⚪ 虛擬名單 (未同步)</span>
     </div>
 
     <div class="toolbar-group">
@@ -430,8 +430,8 @@
 <!-- 名單設定視窗 -->
 <div id="rosterModal" class="modal-backdrop">
   <div class="roster-modal">
-    <h3 style="margin: 0 0 10px 0;">📋 A隊、B組 及 候補選手名單</h3>
-    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">已自動連結 Google 試算表。您亦可在下方手動微調後儲存：</p>
+    <h3 style="margin: 0 0 10px 0;">📋 A隊、B隊 及 候補選手名單</h3>
+    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">未同步時為虛擬名單；若同步成功，將自動載入 Google 試算表真實學生名單：</p>
     
     <div class="roster-team-block">
       <div style="font-weight:bold; color: #1e3a8a;">【A隊】名單設定</div>
@@ -482,33 +482,33 @@ window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
-/** 需求 1 & 2：完整預載截圖試算表名單 (作為初始/離線備用) */
+/** 
+ * 需求 1：預設使用虛擬佔位名單，未同步前絕對不出現真實學生姓名
+ */
 let teamPools = {
   A: {
     name: "A隊",
-    A: ["白皓文", "林敬宸", "朱子祈", "陳則允", "陳琦勛", "蘇煜甯", "陳禹安", "游噫宇", "林于亨"], // 1~9
-    B: ["陳意崴", "陳佐紹", "林宥衡", "鐘子維", "陳品丞", "吳岱霓", "古以佳", "徐詩婷", "許可薇"], // 10~18
-    Sub: ["陳昕宜", "張家熒", "吳佳玹", "林芮竹", "黃羿瑄", "古茵綺", "潘宥均", "范宸寧", "陳芝熹", "劉于婧", "彭珈樂"] // 候補
+    A: ["選手A01", "選手A02", "選手A03", "選手A04", "選手A05", "選手A06", "選手A07", "選手A08", "選手A09"], // 1~9
+    B: ["選手A10", "選手A11", "選手A12", "選手A13", "選手A14", "選手A15", "選手A16", "選手A17", "選手A18"], // 10~18
+    Sub: ["A隊候補1", "A隊候補2", "A隊候補3", "A隊候補4", "A隊候補5"] // 候補
   },
   B: {
     name: "B隊",
-    A: ["賴孝全", "吳宗穎", "張博丞", "林佑融", "林識喆", "陳紆平", "劉翊愷", "李宗順", "李哲諭"], // 1~9
-    B: ["王胤捷", "施証元", "楊詠丞", "顏伯軒", "丁珮芯", "郭沁宣", "賴可妮", "李喬筠", "劉沛岑"], // 10~18
-    Sub: ["林妍芯", "黃翊菲", "林品妘", "蔡采妤", "黃奕婕", "杜明恩", "吳孝弟久", "陳禹僑", "蘇又宥", "蔡睿恩", "陳宥甯"] // 候補
+    A: ["選手B01", "選手B02", "選手B03", "選手B04", "選手B05", "選手B06", "選手B07", "選手B08", "選手B09"], // 1~9
+    B: ["選手B10", "選手B11", "選手B12", "選手B13", "選手B14", "選手B15", "選手B16", "選手B17", "選手B18"], // 10~18
+    Sub: ["B隊候補1", "B隊候補2", "B隊候補3", "B隊候補4", "B隊候補5"] // 候補
   }
 };
 
-/** 需求 3：先後攻順序設定 (預設 away: A隊, home: B隊) */
 let matchOrder = {
-  away: "A", // 先攻
-  home: "B"  // 後攻
+  away: "A",
+  home: "B"
 };
 
 let currentInning = 0;
 let currentPAIndex = 0;
 let tempClickPos = null;
 
-/** 8 個半局出場陣容 (每個半局 9 人) */
 let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   return Array.from({ length: 9 }, (__, i) => ({
     pos: POSITIONS[i] || "",
@@ -516,7 +516,6 @@ let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   }));
 });
 
-/** 8 個半局紀錄資料 */
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
     b1: false, b2: false, b3: false,
@@ -528,7 +527,6 @@ let records = Array.from({ length: 8 }, () =>
   }))
 );
 
-/** 取得半局的攻守隊伍與組別資訊 */
 function getInningMeta(inn) {
   const isTop = (inn % 2 === 0);
   const teamKey = isTop ? matchOrder.away : matchOrder.home;
@@ -548,7 +546,6 @@ function getInningMeta(inn) {
   };
 }
 
-/** 需求 3：對調先後攻 */
 function toggleTeamOrder() {
   const temp = matchOrder.away;
   matchOrder.away = matchOrder.home;
@@ -561,7 +558,11 @@ function toggleTeamOrder() {
   loadCurrentPADisplay();
 }
 
-/** 重新整理局數下拉清單 */
+/** 
+ * 需求 2：刪除重複的三角符號
+ * 原本為：`${meta.name} (${meta.arrow} ${meta.title})`
+ * 修改為：`${meta.name} (${meta.title})`，不再重複顯示箭頭
+ */
 function refreshInningSelectOptions() {
   const sel = document.getElementById("inningSelect");
   sel.innerHTML = "";
@@ -569,13 +570,12 @@ function refreshInningSelectOptions() {
     const meta = getInningMeta(i);
     const opt = document.createElement("option");
     opt.value = i;
-    opt.innerText = `${meta.name} (${meta.arrow} ${meta.title})`;
+    opt.innerText = `${meta.name} (${meta.title})`;
     sel.appendChild(opt);
   }
   sel.value = currentInning;
 }
 
-/** 將 teamPools 套用至尚未記錄的各半局陣容中 */
 function rebuildLineupsFromPools() {
   for (let inn = 0; inn < 8; inn++) {
     const meta = getInningMeta(inn);
@@ -589,7 +589,7 @@ function rebuildLineupsFromPools() {
   }
 }
 
-/* ================= 需求 4：Google 試算表自動同步 ================= */
+/* ================= 雲端同步真實名單 ================= */
 const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo/gviz/tq?tqx=out:csv";
 
 async function fetchGoogleSheetRoster(manual = false) {
@@ -604,20 +604,19 @@ async function fetchGoogleSheetRoster(manual = false) {
     parseAndUpdateRosterFromCSV(text);
 
     badge.className = "sync-status sync-online";
-    badge.innerText = "🟢 雲端已同步";
-    if (manual) alert("✅ Google 試算表名單已成功同步更新！");
+    badge.innerText = "🟢 雲端已同步 (正式名單)";
+    if (manual) alert("✅ Google 試算表正式名單已成功同步更新！");
   } catch (err) {
-    console.warn("Google Sheet 連線失敗，使用內建名單：", err);
+    console.warn("Google Sheet 連線失敗，維持使用虛擬名單：", err);
     badge.className = "sync-status sync-local";
-    badge.innerText = "⚪ 內建名單 (離線)";
-    if (manual) alert("⚠️ 連線至試算表失敗，已維持使用內建名單。\n(請確保試算表已開啟「知道連結的人均可檢視」)");
+    badge.innerText = "⚪ 虛擬名單 (未同步)";
+    if (manual) alert("⚠️ 連線至試算表失敗，維持使用虛擬名單。\n(請確保試算表已開啟「知道連結的任何人均可檢視」)");
   }
   rebuildLineupsFromPools();
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
-/** 解析 CSV 資料並分類為 A組(1~9)、B組(10~18)、候補(19+) */
 function parseAndUpdateRosterFromCSV(csv) {
   const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length <= 1) return;
@@ -628,7 +627,6 @@ function parseAndUpdateRosterFromCSV(csv) {
   };
 
   for (let i = 1; i < lines.length; i++) {
-    // 簡單解析逗號分隔與引號
     const parts = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
     if (parts.length < 3) continue;
 
@@ -649,12 +647,12 @@ function parseAndUpdateRosterFromCSV(csv) {
         if (nameB) newPools.B.Sub.push(nameB);
       }
     } else {
-      // 標註為「候補」
       if (nameA) newPools.A.Sub.push(nameA);
       if (nameB) newPools.B.Sub.push(nameB);
     }
   }
 
+  // 成功解析後，將真實姓名覆蓋進 teamPools
   if (newPools.A.A.length > 0) teamPools.A = newPools.A;
   if (newPools.B.A.length > 0) teamPools.B = newPools.B;
 }
@@ -664,7 +662,6 @@ window.addEventListener("DOMContentLoaded", () => {
   rebuildLineupsFromPools();
   renderLineupTable();
   loadCurrentPADisplay();
-  // 啟動自動連網抓取試算表
   fetchGoogleSheetRoster(false);
 });
 
@@ -690,13 +687,11 @@ function renderLineupTable() {
       }
     };
 
-    // 守位排他選單
     const usedPositions = curLineup.filter((p, i) => i !== idx && p.pos !== "").map(p => p.pos);
     const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
     let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
     posOptions += availablePositions.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
 
-    // 姓名排他選單
     const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
     const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
 
