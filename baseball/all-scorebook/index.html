@@ -16,20 +16,52 @@
   }
   * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; touch-action: manipulation; }
   body { margin: 0; padding: 10px; background: #f8fafc; color: #111; user-select: none; }
-  .app-container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  .app-container { max-width: 1250px; margin: 0 auto; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
 
-  /* 導覽列 */
-  .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--border-color); }
-  .toolbar-group { display: flex; align-items: center; gap: 6px; font-weight: bold; }
-  select, button, textarea { font-size: 14px; padding: 6px 10px; border: 1px solid #777; border-radius: 4px; }
+  /* 需求 1：單列工具列佈局，完全不換行，節省垂直空間 */
+  .toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border-color);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+  select, button, textarea {
+    font-size: 13px;
+    padding: 5px 8px;
+    border: 1px solid #777;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
   button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: bold; }
   button:hover { opacity: 0.9; }
   button.btn-accent { background: var(--accent); }
   button.btn-gray { background: var(--gray); }
   button.btn-swap { background: #8b5cf6; }
 
-  /* 雲端同步狀態標籤 */
-  .sync-status { font-size: 12px; padding: 3px 8px; border-radius: 12px; font-weight: bold; display: inline-flex; align-items: center; gap: 4px; }
+  /* 需求 5：狀態燈號 */
+  .sync-status {
+    font-size: 11px;
+    padding: 3px 6px;
+    border-radius: 10px;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
   .sync-online { background: #dcfce7; color: #15803d; }
   .sync-local { background: #f1f5f9; color: #64748b; }
   .sync-loading { background: #fef08a; color: #854d0e; }
@@ -74,7 +106,7 @@
   /* 右側控制面板 */
   .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
 
-  /* 頂部四欄 */
+  /* 頂部四欄控制 */
   .top-control-grid {
     display: grid;
     grid-template-columns: 90px repeat(3, 1fr);
@@ -304,24 +336,33 @@
 <body>
 
 <div class="app-container">
-  <!-- 導航列 -->
+  <!-- 需求 1：所有控制項目整合在同一列，文字精簡 -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
       <select id="inningSelect" onchange="changeInning(this.value)"></select>
     </div>
 
-    <!-- 先後攻設定 & 試算表同步 -->
+    <!-- 需求 1：刪除「來源：」改為「名冊：」；刪除「同步名冊」改為「同步」 -->
     <div class="toolbar-group">
-      <button class="btn-swap" onclick="toggleTeamOrder()">🔁 對調先後攻 (<span id="teamOrderLabel">先攻: A隊</span>)</button>
-      <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步試算表</button>
-      <span id="syncStatusBadge" class="sync-status sync-local">⚪ 虛擬名單 (未同步)</span>
+      <label>名冊：</label>
+      <select id="battleSheetSelect" onchange="changeBattleSheet(this.value)">
+        <option value="0">對戰表 1</option>
+        <option value="1">對戰表 2</option>
+        <option value="2">對戰表 3</option>
+        <option value="3">對戰表 4</option>
+      </select>
+      <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步</button>
+      <!-- 需求 5：簡化為「已同步」 -->
+      <span id="syncStatusBadge" class="sync-status sync-local">⚪ 未同步</span>
     </div>
 
+    <!-- 需求 2、3、4：按鈕文字精簡並排於同一橫列 -->
     <div class="toolbar-group">
-      <button class="btn-gray" onclick="openRosterModal()">📋 查看/手動名單</button>
+      <button class="btn-swap" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
+      <button class="btn-gray" onclick="openRosterModal()">📋 名單查看</button>
       <button onclick="toggleView('record')">記錄主畫面</button>
-      <button class="btn-accent" onclick="toggleView('summary')">生成全場記錄表 📄</button>
+      <button class="btn-accent" onclick="toggleView('summary')">生成記錄表 📄</button>
     </div>
   </div>
 
@@ -430,7 +471,7 @@
 <!-- 名單設定視窗 -->
 <div id="rosterModal" class="modal-backdrop">
   <div class="roster-modal">
-    <h3 style="margin: 0 0 10px 0;">📋 A隊、B隊 及 候補選手名單</h3>
+    <h3 style="margin: 0 0 10px 0;">📋 當前對戰選手名單 (A隊 & B隊)</h3>
     <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">未同步時為虛擬名單；若同步成功，將自動載入 Google 試算表真實學生名單：</p>
     
     <div class="roster-team-block">
@@ -482,21 +523,29 @@ window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
-/** 
- * 需求 1：預設使用虛擬佔位名單，未同步前絕對不出現真實學生姓名
- */
+/** 4 組試算表 ID */
+const BATTLE_SHEETS = [
+  { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
+  { name: "對戰表 2", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
+  { name: "對戰表 3", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
+  { name: "對戰表 4", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" }
+];
+
+let currentSheetIdx = 0;
+
+/** 預設虛擬名冊 */
 let teamPools = {
   A: {
     name: "A隊",
-    A: ["選手A01", "選手A02", "選手A03", "選手A04", "選手A05", "選手A06", "選手A07", "選手A08", "選手A09"], // 1~9
-    B: ["選手A10", "選手A11", "選手A12", "選手A13", "選手A14", "選手A15", "選手A16", "選手A17", "選手A18"], // 10~18
-    Sub: ["A隊候補1", "A隊候補2", "A隊候補3", "A隊候補4", "A隊候補5"] // 候補
+    A: ["選手A01", "選手A02", "選手A03", "選手A04", "選手A05", "選手A06", "選手A07", "選手A08", "選手A09"],
+    B: ["選手A10", "選手A11", "選手A12", "選手A13", "選手A14", "選手A15", "選手A16", "選手A17", "選手A18"],
+    Sub: ["A隊候補1", "A隊候補2", "A隊候補3", "A隊候補4", "A隊候補5"]
   },
   B: {
     name: "B隊",
-    A: ["選手B01", "選手B02", "選手B03", "選手B04", "選手B05", "選手B06", "選手B07", "選手B08", "選手B09"], // 1~9
-    B: ["選手B10", "選手B11", "選手B12", "選手B13", "選手B14", "選手B15", "選手B16", "選手B17", "選手B18"], // 10~18
-    Sub: ["B隊候補1", "B隊候補2", "B隊候補3", "B隊候補4", "B隊候補5"] // 候補
+    A: ["選手B01", "選手B02", "選手B03", "選手B04", "選手B05", "選手B06", "選手B07", "選手B08", "選手B09"],
+    B: ["選手B10", "選手B11", "選手B12", "選手B13", "選手B14", "選手B15", "選手B16", "選手B17", "選手B18"],
+    Sub: ["B隊候補1", "B隊候補2", "B隊候補3", "B隊候補4", "B隊候補5"]
   }
 };
 
@@ -551,18 +600,12 @@ function toggleTeamOrder() {
   matchOrder.away = matchOrder.home;
   matchOrder.home = temp;
   
-  document.getElementById("teamOrderLabel").innerText = `先攻: ${teamPools[matchOrder.away].name}`;
   refreshInningSelectOptions();
   rebuildLineupsFromPools();
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
-/** 
- * 需求 2：刪除重複的三角符號
- * 原本為：`${meta.name} (${meta.arrow} ${meta.title})`
- * 修改為：`${meta.name} (${meta.title})`，不再重複顯示箭頭
- */
 function refreshInningSelectOptions() {
   const sel = document.getElementById("inningSelect");
   sel.innerHTML = "";
@@ -589,28 +632,33 @@ function rebuildLineupsFromPools() {
   }
 }
 
-/* ================= 雲端同步真實名單 ================= */
-const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo/gviz/tq?tqx=out:csv";
+function changeBattleSheet(val) {
+  currentSheetIdx = parseInt(val, 10);
+  fetchGoogleSheetRoster(true);
+}
 
 async function fetchGoogleSheetRoster(manual = false) {
+  const sheetObj = BATTLE_SHEETS[currentSheetIdx];
   const badge = document.getElementById("syncStatusBadge");
   badge.className = "sync-status sync-loading";
   badge.innerText = "🟡 同步中...";
 
+  const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetObj.id}/gviz/tq?tqx=out:csv`;
+
   try {
-    const res = await fetch(GOOGLE_SHEET_CSV_URL);
+    const res = await fetch(csvUrl);
     if (!res.ok) throw new Error("HTTP error " + res.status);
     const text = await res.text();
     parseAndUpdateRosterFromCSV(text);
 
     badge.className = "sync-status sync-online";
-    badge.innerText = "🟢 雲端已同步 (正式名單)";
-    if (manual) alert("✅ Google 試算表正式名單已成功同步更新！");
+    badge.innerText = "🟢 已同步";
+    if (manual) alert(`✅ [${sheetObj.name}] 正式名單已成功同步！`);
   } catch (err) {
-    console.warn("Google Sheet 連線失敗，維持使用虛擬名單：", err);
+    console.warn(`[${sheetObj.name}] 連線失敗，維持使用虛擬名單：`, err);
     badge.className = "sync-status sync-local";
-    badge.innerText = "⚪ 虛擬名單 (未同步)";
-    if (manual) alert("⚠️ 連線至試算表失敗，維持使用虛擬名單。\n(請確保試算表已開啟「知道連結的任何人均可檢視」)");
+    badge.innerText = "⚪ 未同步";
+    if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，已維持使用虛擬名單。\n(請確保該試算表已開啟「知道連結的任何人均可檢視」)`);
   }
   rebuildLineupsFromPools();
   renderLineupTable();
@@ -652,7 +700,6 @@ function parseAndUpdateRosterFromCSV(csv) {
     }
   }
 
-  // 成功解析後，將真實姓名覆蓋進 teamPools
   if (newPools.A.A.length > 0) teamPools.A = newPools.A;
   if (newPools.B.A.length > 0) teamPools.B = newPools.B;
 }
