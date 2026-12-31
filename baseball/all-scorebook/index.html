@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>樂樂棒球比賽記錄系統 (雲端試算表連動版)</title>
+<style>
+  :root {
+    --border-color: #222;
+    --highlight: #e0f2fe;
+    --selected-bg: #bae6fd;
+    --primary: #2563eb;
+    --accent: #059669;
+    --gray: #475569;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; touch-action: manipulation; }
+  body { margin: 0; padding: 10px; background: #f8fafc; color: #111; user-select: none; }
+  .app-container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+
+  /* 導覽列 */
+  .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--border-color); }
+  .toolbar-group { display: flex; align-items: center; gap: 6px; font-weight: bold; }
+  select, button, textarea { font-size: 14px; padding: 6px 10px; border: 1px solid #777; border-radius: 4px; }
+  button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: bold; }
+  button:hover { opacity: 0.9; }
+  button.btn-accent { background: var(--accent); }
+  button.btn-gray { background: var(--gray); }
+  button.btn-swap { background: #8b5cf6; }
+
+  /* 雲端同步狀態標籤 */
+  .sync-status { font-size: 12px; padding: 3px 8px; border-radius: 12px; font-weight: bold; display: inline-flex; align-items: center; gap: 4px; }
+  .sync-online { background: #dcfce7; color: #15803d; }
+  .sync-local { background: #f1f5f9; color: #64748b; }
+  .sync-loading { background: #fef08a; color: #854d0e; }
+
+  /* 記錄主畫面 */
+  .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
+
+  /* 左側名單 */
+  .lineup-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 13px; }
+  .lineup-table th, .lineup-table td { border: 1px solid var(--border-color); padding: 5px 2px; }
+  .lineup-table th { background: #f1f5f9; font-weight: bold; }
+  
+  .lineup-row { cursor: pointer; }
+  .lineup-row:hover { background: var(--highlight); }
+  .lineup-row.active { background: var(--selected-bg); font-weight: bold; }
+
+  .player-select, .pos-select {
+    width: 96%;
+    font-size: 14px;
+    padding: 4px 2px;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .pos-select:focus, .player-select:focus { border-color: var(--primary); outline: none; }
+
+  .order-tag {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    border-radius: 4px;
+    cursor: grab;
+    background: #f1f5f9;
+    border: 1px dashed #475569;
+    font-weight: bold;
+    font-size: 14px;
+  }
+  .order-tag:active { cursor: grabbing; background: #cbd5e1; }
+
+  /* 右側控制面板 */
+  .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
+
+  /* 頂部四欄 */
+  .top-control-grid {
+    display: grid;
+    grid-template-columns: 90px repeat(3, 1fr);
+    border-bottom: 2px solid var(--border-color);
+    background: #fff;
+    min-height: 95px;
+  }
+  .grid-col {
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .grid-col-merged {
+    border-right: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    background: #fff;
+  }
+
+  .grid-header {
+    width: 100%;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    border-bottom: 1px solid var(--border-color);
+    background: #f8fafc;
+    font-size: 14px;
+  }
+  .grid-content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    width: 100%;
+  }
+
+  /* 出局標籤區 */
+  .out-drop-area {
+    width: 100%;
+    height: 100%;
+    min-height: 55px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border: 2px dashed transparent;
+    border-radius: 4px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .out-drop-area.drag-over { background: #fef08a; border-color: #ca8a04; }
+  .out-chips-container { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; width: 100%; }
+  .out-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--danger);
+    color: #fff;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 3px 8px;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    transition: transform 0.1s, background 0.1s;
+  }
+  .out-chip:hover { background: #dc2626; transform: scale(1.05); }
+  .out-chip-del { font-size: 11px; opacity: 0.85; margin-left: 2px; }
+  .out-hint-text { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+
+  /* 得分步進器 */
+  .score-stepper { display: flex; align-items: center; gap: 8px; }
+  .step-btn {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border-color);
+    background: #fff;
+    color: #111;
+    font-size: 20px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .step-btn:hover { background: #f1f5f9; }
+  .score-val { font-size: 20px; font-weight: bold; min-width: 24px; text-align: center; }
+
+  /* 壘位菱形 */
+  .diamond-btn { cursor: pointer; transition: fill 0.15s ease; }
+
+  /* 球場落點區 */
+  .field-container {
+    position: relative;
+    flex: 1;
+    min-height: 450px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .field-container svg, .field-container svg * {
+    outline: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  .field-container svg { width: 100%; max-width: 460px; height: auto; cursor: crosshair; }
+
+  /* 落點標籤 */
+  .hit-marker-group.cur-marker { cursor: pointer !important; pointer-events: auto !important; }
+  .hit-marker-group.cur-marker:hover circle { stroke: #fbbf24; stroke-width: 3.5; }
+  .hit-marker-group.other-marker { pointer-events: none !important; cursor: default !important; opacity: 0.85; }
+
+  /* 左右下方上一/下一打席按鈕 */
+  .field-bottom-nav {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .field-nav-btn {
+    pointer-events: auto;
+    font-size: 15px;
+    padding: 9px 18px;
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* 球種對話框 */
+  .ball-type-modal {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #ffffff;
+    border: 2px solid #111;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    padding: 15px;
+    z-index: 50;
+    text-align: center;
+  }
+  .ball-type-btns { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-ball { padding: 8px 16px; font-size: 15px; border-radius: 4px; }
+  .btn-ground { background: #0284c7; }
+  .btn-fly { background: #d97706; }
+
+  /* 備註欄 */
+  .note-bar { display: flex; border-top: 1px solid var(--border-color); }
+  .note-label { width: 80px; padding: 8px; text-align: center; border-right: 1px solid var(--border-color); font-weight: bold; background: #f8fafc; }
+  .note-input { flex: 1; border: none; padding: 8px 12px; outline: none; font-size: 14px; }
+
+  /* 彈出視窗 */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+  .roster-modal {
+    background: #fff;
+    width: 100%;
+    max-width: 820px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 8px;
+    padding: 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+  .roster-team-block { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin-bottom: 12px; background: #f8fafc; }
+  .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
+
+  /* 全場大表 */
+  #summaryView { display: none; }
+  .summary-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 12px; }
+  .summary-table th, .summary-table td { border: 1px solid #111; padding: 4px 2px; }
+  .summary-fields-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 15px; }
+  .mini-field-card { border: 1px solid #444; padding: 3px; text-align: center; background: #fff; }
+  .sub-name-tag { font-size: 11px; font-weight: bold; color: #1e3a8a; margin-bottom: 2px; }
+
+  @media (max-width: 900px) {
+    body { padding: 6px; }
+    .app-container { padding: 8px; }
+    .record-view { grid-template-columns: 280px 1fr; }
+    .field-container { min-height: 400px; }
+    .top-control-grid { grid-template-columns: 75px repeat(3, 1fr); min-height: 85px; }
+    .score-stepper .step-btn { width: 30px; height: 30px; }
+    .roster-grid-3 { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 720px) {
+    .record-view { grid-template-columns: 1fr; border-top: none; }
+    .action-panel { border-left: none; border-top: 2px solid var(--border-color); }
+    .summary-fields-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  @media print {
+    .toolbar, #recordView, .modal-backdrop { display: none !important; }
+    #summaryView { display: block !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- 導航列 -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label>局數：</label>
+      <select id="inningSelect" onchange="changeInning(this.value)"></select>
+    </div>
+
+    <!-- 需求 3：對調先後攻按鈕 -->
+    <div class="toolbar-group">
+      <button class="btn-swap" onclick="toggleTeamOrder()">🔁 對調先後攻 (<span id="teamOrderLabel">先攻: A隊</span>)</button>
+      <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步試算表</button>
+      <span id="syncStatusBadge" class="sync-status sync-local">⚪ 載入中...</span>
+    </div>
+
+    <div class="toolbar-group">
+      <button class="btn-gray" onclick="openRosterModal()">📋 查看/手動名單</button>
+      <button onclick="toggleView('record')">記錄主畫面</button>
+      <button class="btn-accent" onclick="toggleView('summary')">生成全場記錄表 📄</button>
+    </div>
+  </div>
+
+  <!-- 1. 記錄主畫面 -->
+  <div id="recordView" class="record-view">
+    <!-- 左側名單 -->
+    <div>
+      <table class="lineup-table">
+        <thead>
+          <tr>
+            <th style="width: 75px;">守位</th>
+            <th id="teamNameHeader">A隊 (A組)</th>
+            <th style="width: 48px;">打序</th>
+          </tr>
+        </thead>
+        <tbody id="lineupTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- 右側面板 -->
+    <div class="action-panel">
+      <!-- 頂部四欄控制 -->
+      <div class="top-control-grid">
+        <div class="grid-col">
+          <div class="grid-header" id="curInningTitle">1 局 ▲</div>
+          <div class="grid-content" style="flex-direction: column;">
+            <div style="font-size: 11px; color: #555;">打席</div>
+            <div style="font-size: 20px; font-weight: bold;" id="curPANumber">1</div>
+          </div>
+        </div>
+
+        <div class="grid-col">
+          <div class="grid-header">出局</div>
+          <div class="grid-content">
+            <div class="out-drop-area" id="outDropZone"
+                 ondragover="handleOutDragOver(event)" 
+                 ondragleave="handleOutDragLeave(event)" 
+                 ondrop="handleOutDrop(event)">
+              <div class="out-chips-container" id="outChipsContainer"></div>
+              <div class="out-hint-text" id="outHintText">拖曳或點擊打序至此</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-col">
+          <div class="grid-header">得分</div>
+          <div class="grid-content">
+            <div class="score-stepper">
+              <button class="step-btn" onclick="modifyScore(1)">＋</button>
+              <span class="score-val" id="scoreValue">0</span>
+              <button class="step-btn" onclick="modifyScore(-1)">－</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-col-merged">
+          <svg width="150" height="100" viewBox="0 0 160 100">
+            <polygon id="base2" class="diamond-btn" points="80,10 98,28 80,46 62,28" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(2)"/>
+            <polygon id="base3" class="diamond-btn" points="36,46 54,64 36,82 18,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(3)"/>
+            <polygon id="base1" class="diamond-btn" points="124,46 142,64 124,82 106,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(1)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 球場落點區域 -->
+      <div class="field-container">
+        <svg id="fieldSvg" viewBox="0 0 500 450" onclick="handleFieldClick(event)">
+          <path d="M 250 380 L 30 160 A 311 311 0 0 1 470 160 Z" fill="#fafafa" stroke="#222" stroke-width="4"/>
+          <polygon points="250,380 150,280 250,180 350,280" fill="none" stroke="#222" stroke-width="3"/>
+          <polygon points="250,385 242,377 242,370 258,370 258,377" fill="#333"/>
+          <g id="hitMarkersGroup"></g>
+        </svg>
+
+        <div class="field-bottom-nav">
+          <button class="field-nav-btn" onclick="navigatePA(-1)">❮ 上一打席</button>
+          <button class="field-nav-btn btn-accent" onclick="navigatePA(1)">下一打席 ❯</button>
+        </div>
+
+        <div id="ballTypeModal" class="ball-type-modal">
+          <div style="font-weight: bold; font-size: 14px;">請選擇擊球形式</div>
+          <div class="ball-type-btns">
+            <button class="btn-ball btn-ground" onclick="confirmBallType('滾')">滾地球 (滾)</button>
+            <button class="btn-ball btn-fly" onclick="confirmBallType('飛')">飛球 (飛)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="note-bar">
+        <div class="note-label">備註</div>
+        <input type="text" id="noteInput" class="note-input" placeholder="可輸入打擊方向、戰術說明等..." oninput="updateNote(this.value)">
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 全場統計大表 -->
+  <div id="summaryView">
+    <div style="text-align: right; margin-bottom: 10px;">
+      <button onclick="window.print()" class="btn-accent">🖨️ 列印 / 匯出 PDF</button>
+    </div>
+    <div id="summaryTableContainer" style="overflow-x:auto;"></div>
+    <div style="margin-top:20px; font-weight:bold; border-bottom:2px solid #000; padding-bottom:4px;">各半局擊球落點分佈一覽表</div>
+    <div class="summary-fields-grid" id="summaryMiniFields"></div>
+  </div>
+</div>
+
+<!-- 名單設定視窗 -->
+<div id="rosterModal" class="modal-backdrop">
+  <div class="roster-modal">
+    <h3 style="margin: 0 0 10px 0;">📋 A隊、B組 及 候補選手名單</h3>
+    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">已自動連結 Google 試算表。您亦可在下方手動微調後儲存：</p>
+    
+    <div class="roster-team-block">
+      <div style="font-weight:bold; color: #1e3a8a;">【A隊】名單設定</div>
+      <div class="roster-grid-3">
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">A組名單 (1~9號)</label>
+          <textarea id="awayRosterAInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">B組名單 (10~18號)</label>
+          <textarea id="awayRosterBInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">候補名單 (19號以後)</label>
+          <textarea id="awayRosterSubInput"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="roster-team-block">
+      <div style="font-weight:bold; color: #047857;">【B隊】名單設定</div>
+      <div class="roster-grid-3">
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">A組名單 (1~9號)</label>
+          <textarea id="homeRosterAInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">B組名單 (10~18號)</label>
+          <textarea id="homeRosterBInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">候補名單 (19號以後)</label>
+          <textarea id="homeRosterSubInput"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+      <button class="btn-gray" onclick="closeRosterModal()">取消</button>
+      <button class="btn-accent" onclick="saveRosterModal()">確認儲存名單</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
+window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
+
+const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+
+/** 需求 1 & 2：完整預載截圖試算表名單 (作為初始/離線備用) */
+let teamPools = {
+  A: {
+    name: "A隊",
+    A: ["白皓文", "林敬宸", "朱子祈", "陳則允", "陳琦勛", "蘇煜甯", "陳禹安", "游噫宇", "林于亨"], // 1~9
+    B: ["陳意崴", "陳佐紹", "林宥衡", "鐘子維", "陳品丞", "吳岱霓", "古以佳", "徐詩婷", "許可薇"], // 10~18
+    Sub: ["陳昕宜", "張家熒", "吳佳玹", "林芮竹", "黃羿瑄", "古茵綺", "潘宥均", "范宸寧", "陳芝熹", "劉于婧", "彭珈樂"] // 候補
+  },
+  B: {
+    name: "B隊",
+    A: ["賴孝全", "吳宗穎", "張博丞", "林佑融", "林識喆", "陳紆平", "劉翊愷", "李宗順", "李哲諭"], // 1~9
+    B: ["王胤捷", "施証元", "楊詠丞", "顏伯軒", "丁珮芯", "郭沁宣", "賴可妮", "李喬筠", "劉沛岑"], // 10~18
+    Sub: ["林妍芯", "黃翊菲", "林品妘", "蔡采妤", "黃奕婕", "杜明恩", "吳孝弟久", "陳禹僑", "蘇又宥", "蔡睿恩", "陳宥甯"] // 候補
+  }
+};
+
+/** 需求 3：先後攻順序設定 (預設 away: A隊, home: B隊) */
+let matchOrder = {
+  away: "A", // 先攻
+  home: "B"  // 後攻
+};
+
+let currentInning = 0;
+let currentPAIndex = 0;
+let tempClickPos = null;
+
+/** 8 個半局出場陣容 (每個半局 9 人) */
+let inningLineups = Array.from({ length: 8 }, (_, inn) => {
+  return Array.from({ length: 9 }, (__, i) => ({
+    pos: POSITIONS[i] || "",
+    name: ""
+  }));
+});
+
+/** 8 個半局紀錄資料 */
+let records = Array.from({ length: 8 }, () =>
+  Array.from({ length: 9 }, () => ({
+    b1: false, b2: false, b3: false,
+    outs: [],
+    score: 0,
+    hitX: null, hitY: null,
+    hitType: "",
+    note: ""
+  }))
+);
+
+/** 取得半局的攻守隊伍與組別資訊 */
+function getInningMeta(inn) {
+  const isTop = (inn % 2 === 0);
+  const teamKey = isTop ? matchOrder.away : matchOrder.home;
+  const teamObj = teamPools[teamKey];
+  const innNum = Math.floor(inn / 2) + 1;
+  const groupKey = (innNum === 1 || innNum === 3) ? "A" : "B";
+  const arrow = isTop ? "▲" : "▼";
+  return {
+    innNum,
+    isTop,
+    arrow,
+    teamKey,
+    teamName: teamObj.name,
+    groupKey,
+    name: `${innNum} 局 ${arrow}`,
+    title: `${teamObj.name} (${groupKey}組)`
+  };
+}
+
+/** 需求 3：對調先後攻 */
+function toggleTeamOrder() {
+  const temp = matchOrder.away;
+  matchOrder.away = matchOrder.home;
+  matchOrder.home = temp;
+  
+  document.getElementById("teamOrderLabel").innerText = `先攻: ${teamPools[matchOrder.away].name}`;
+  refreshInningSelectOptions();
+  rebuildLineupsFromPools();
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+/** 重新整理局數下拉清單 */
+function refreshInningSelectOptions() {
+  const sel = document.getElementById("inningSelect");
+  sel.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const meta = getInningMeta(i);
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.innerText = `${meta.name} (${meta.arrow} ${meta.title})`;
+    sel.appendChild(opt);
+  }
+  sel.value = currentInning;
+}
+
+/** 將 teamPools 套用至尚未記錄的各半局陣容中 */
+function rebuildLineupsFromPools() {
+  for (let inn = 0; inn < 8; inn++) {
+    const meta = getInningMeta(inn);
+    const roster = teamPools[meta.teamKey][meta.groupKey];
+    for (let i = 0; i < 9; i++) {
+      if (!records[inn].some(r => r.score > 0 || r.hitX !== null)) {
+        inningLineups[inn][i].name = roster[i] || `選手${i+1}`;
+        if (!inningLineups[inn][i].pos) inningLineups[inn][i].pos = POSITIONS[i] || "";
+      }
+    }
+  }
+}
+
+/* ================= 需求 4：Google 試算表自動同步 ================= */
+const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo/gviz/tq?tqx=out:csv";
+
+async function fetchGoogleSheetRoster(manual = false) {
+  const badge = document.getElementById("syncStatusBadge");
+  badge.className = "sync-status sync-loading";
+  badge.innerText = "🟡 同步中...";
+
+  try {
+    const res = await fetch(GOOGLE_SHEET_CSV_URL);
+    if (!res.ok) throw new Error("HTTP error " + res.status);
+    const text = await res.text();
+    parseAndUpdateRosterFromCSV(text);
+
+    badge.className = "sync-status sync-online";
+    badge.innerText = "🟢 雲端已同步";
+    if (manual) alert("✅ Google 試算表名單已成功同步更新！");
+  } catch (err) {
+    console.warn("Google Sheet 連線失敗，使用內建名單：", err);
+    badge.className = "sync-status sync-local";
+    badge.innerText = "⚪ 內建名單 (離線)";
+    if (manual) alert("⚠️ 連線至試算表失敗，已維持使用內建名單。\n(請確保試算表已開啟「知道連結的人均可檢視」)");
+  }
+  rebuildLineupsFromPools();
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+/** 解析 CSV 資料並分類為 A組(1~9)、B組(10~18)、候補(19+) */
+function parseAndUpdateRosterFromCSV(csv) {
+  const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length <= 1) return;
+
+  const newPools = {
+    A: { name: "A隊", A: [], B: [], Sub: [] },
+    B: { name: "B隊", A: [], B: [], Sub: [] }
+  };
+
+  for (let i = 1; i < lines.length; i++) {
+    // 簡單解析逗號分隔與引號
+    const parts = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
+    if (parts.length < 3) continue;
+
+    const orderStr = parts[0];
+    const nameA = parts[1];
+    const nameB = parts[2];
+    const num = parseInt(orderStr, 10);
+
+    if (!isNaN(num)) {
+      if (num >= 1 && num <= 9) {
+        if (nameA) newPools.A.A.push(nameA);
+        if (nameB) newPools.B.A.push(nameB);
+      } else if (num >= 10 && num <= 18) {
+        if (nameA) newPools.A.B.push(nameA);
+        if (nameB) newPools.B.B.push(nameB);
+      } else {
+        if (nameA) newPools.A.Sub.push(nameA);
+        if (nameB) newPools.B.Sub.push(nameB);
+      }
+    } else {
+      // 標註為「候補」
+      if (nameA) newPools.A.Sub.push(nameA);
+      if (nameB) newPools.B.Sub.push(nameB);
+    }
+  }
+
+  if (newPools.A.A.length > 0) teamPools.A = newPools.A;
+  if (newPools.B.A.length > 0) teamPools.B = newPools.B;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  refreshInningSelectOptions();
+  rebuildLineupsFromPools();
+  renderLineupTable();
+  loadCurrentPADisplay();
+  // 啟動自動連網抓取試算表
+  fetchGoogleSheetRoster(false);
+});
+
+/* ================= 畫面渲染與操作邏輯 ================= */
+function renderLineupTable() {
+  const meta = getInningMeta(currentInning);
+  const curLineup = inningLineups[currentInning];
+  const teamObj = teamPools[meta.teamKey];
+
+  const groupRoster = teamObj[meta.groupKey];
+  const eligibleRoster = [...groupRoster, ...teamObj.Sub];
+
+  document.getElementById("teamNameHeader").innerText = meta.title;
+  const tbody = document.getElementById("lineupTableBody");
+  tbody.innerHTML = "";
+
+  curLineup.forEach((player, idx) => {
+    const tr = document.createElement("tr");
+    tr.className = `lineup-row ${idx === currentPAIndex ? "active" : ""}`;
+    tr.onclick = (e) => {
+      if (!e.target.classList.contains("order-tag") && !e.target.classList.contains("player-select") && !e.target.classList.contains("pos-select")) {
+        selectPA(idx);
+      }
+    };
+
+    // 守位排他選單
+    const usedPositions = curLineup.filter((p, i) => i !== idx && p.pos !== "").map(p => p.pos);
+    const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
+    let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
+    posOptions += availablePositions.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
+
+    // 姓名排他選單
+    const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
+    const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
+
+    let nameOptions = "";
+    nameOptions += `<optgroup label="${meta.groupKey}組 先發">`;
+    availableNames.filter(n => groupRoster.includes(n)).forEach(n => {
+      nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>${n}</option>`;
+    });
+    nameOptions += `</optgroup>`;
+
+    const availableSubs = availableNames.filter(n => teamObj.Sub.includes(n));
+    if (availableSubs.length > 0) {
+      nameOptions += `<optgroup label="候補名單">`;
+      availableSubs.forEach(n => {
+        nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>★ ${n}</option>`;
+      });
+      nameOptions += `</optgroup>`;
+    }
+
+    if (!eligibleRoster.includes(player.name)) {
+      nameOptions += `<option value="${player.name}" selected>${player.name}</option>`;
+    }
+
+    tr.innerHTML = `
+      <td>
+        <select class="pos-select" onchange="changePlayerPos(${idx}, this.value)">
+          ${posOptions}
+        </select>
+      </td>
+      <td>
+        <select class="player-select" onchange="changePlayerName(${idx}, this.value)">
+          ${nameOptions}
+        </select>
+      </td>
+      <td>
+        <span class="order-tag" draggable="true" 
+              ondragstart="handleDragStart(event, ${idx + 1})" 
+              onclick="handleOrderTagClick(${idx + 1})"
+              title="點擊或拖曳登記出局">${idx + 1}</span>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function changePlayerName(idx, newName) {
+  inningLineups[currentInning][idx].name = newName;
+  for (let inn = currentInning + 4; inn < 8; inn += 4) {
+    if (!records[inn].some(r => r.score > 0 || r.hitX !== null)) {
+      inningLineups[inn][idx].name = newName;
+    }
+  }
+  renderLineupTable();
+}
+
+function changePlayerPos(idx, newPos) {
+  inningLineups[currentInning][idx].pos = newPos;
+  for (let inn = currentInning + 4; inn < 8; inn += 4) {
+    if (!records[inn].some(r => r.score > 0 || r.hitX !== null)) {
+      inningLineups[inn][idx].pos = newPos;
+    }
+  }
+  renderLineupTable();
+}
+
+function selectPA(index) {
+  currentPAIndex = index;
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function navigatePA(step) {
+  currentPAIndex = (currentPAIndex + step + 9) % 9;
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function changeInning(innVal) {
+  currentInning = parseInt(innVal, 10);
+  currentPAIndex = 0;
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function loadCurrentPADisplay() {
+  const rec = records[currentInning][currentPAIndex];
+  const meta = getInningMeta(currentInning);
+  
+  document.getElementById("curInningTitle").innerText = meta.name;
+  document.getElementById("curPANumber").innerText = currentPAIndex + 1;
+  document.getElementById("inningSelect").value = currentInning;
+
+  renderOutChips();
+  document.getElementById("scoreValue").innerText = rec.score;
+
+  updateBaseColor("base1", rec.b1);
+  updateBaseColor("base2", rec.b2);
+  updateBaseColor("base3", rec.b3);
+
+  document.getElementById("noteInput").value = rec.note || "";
+  renderFieldMarkers();
+}
+
+/* ================= 出局標籤操作 ================= */
+function renderOutChips() {
+  const rec = records[currentInning][currentPAIndex];
+  const container = document.getElementById("outChipsContainer");
+  const hint = document.getElementById("outHintText");
+  container.innerHTML = "";
+
+  if (!rec.outs || rec.outs.length === 0) {
+    hint.style.display = "block";
+  } else {
+    hint.style.display = "none";
+    rec.outs.forEach((num) => {
+      const chip = document.createElement("span");
+      chip.className = "out-chip";
+      chip.title = "點擊刪除此出局者";
+      chip.innerHTML = `${num} <span class="out-chip-del">✕</span>`;
+      chip.onclick = (e) => {
+        e.stopPropagation();
+        removeOutNumber(num);
+      };
+      container.appendChild(chip);
+    });
+  }
+}
+
+function addOutNumber(num) {
+  const rec = records[currentInning][currentPAIndex];
+  const n = String(num);
+  if (!rec.outs.includes(n)) {
+    rec.outs.push(n);
+    renderOutChips();
+  }
+}
+
+function removeOutNumber(num) {
+  const rec = records[currentInning][currentPAIndex];
+  const n = String(num);
+  rec.outs = rec.outs.filter(x => x !== n);
+  renderOutChips();
+}
+
+function handleDragStart(ev, orderNum) {
+  ev.dataTransfer.setData("text/plain", String(orderNum));
+}
+function handleOutDragOver(ev) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  ev.dataTransfer.dropEffect = "copy";
+  document.getElementById("outDropZone").classList.add("drag-over");
+}
+function handleOutDragLeave(ev) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  document.getElementById("outDropZone").classList.remove("drag-over");
+}
+function handleOutDrop(ev) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  document.getElementById("outDropZone").classList.remove("drag-over");
+  const orderNum = ev.dataTransfer.getData("text/plain");
+  if (orderNum) addOutNumber(orderNum);
+}
+function handleOrderTagClick(orderNum) {
+  addOutNumber(orderNum);
+}
+
+/* ================= 得分 & 壘位 ================= */
+function modifyScore(delta) {
+  const rec = records[currentInning][currentPAIndex];
+  rec.score = Math.max(0, rec.score + delta);
+  document.getElementById("scoreValue").innerText = rec.score;
+}
+
+function toggleBase(baseNum) {
+  const rec = records[currentInning][currentPAIndex];
+  rec[`b${baseNum}`] = !rec[`b${baseNum}`];
+  updateBaseColor(`base${baseNum}`, rec[`b${baseNum}`]);
+}
+function updateBaseColor(baseId, isFilled) {
+  document.getElementById(baseId).setAttribute("fill", isFilled ? "#000" : "#fff");
+}
+function updateNote(val) {
+  records[currentInning][currentPAIndex].note = val;
+}
+
+/* ================= 球場點擊與落點標記 ================= */
+function handleFieldClick(evt) {
+  const svg = document.getElementById("fieldSvg");
+  const rect = svg.getBoundingClientRect();
+  const scaleX = 500 / rect.width;
+  const scaleY = 450 / rect.height;
+  
+  tempClickPos = {
+    x: Math.round((evt.clientX - rect.left) * scaleX),
+    y: Math.round((evt.clientY - rect.top) * scaleY)
+  };
+  document.getElementById("ballTypeModal").style.display = "block";
+}
+
+function confirmBallType(type) {
+  if (tempClickPos) {
+    const rec = records[currentInning][currentPAIndex];
+    rec.hitX = tempClickPos.x;
+    rec.hitY = tempClickPos.y;
+    rec.hitType = type;
+  }
+  document.getElementById("ballTypeModal").style.display = "none";
+  renderFieldMarkers();
+}
+
+function handleMarkerClick(batterIdx, evt) {
+  if (evt) {
+    evt.preventDefault();
+    evt.stopPropagation();
+  }
+  if (batterIdx === currentPAIndex) {
+    const rec = records[currentInning][batterIdx];
+    rec.hitX = null;
+    rec.hitY = null;
+    rec.hitType = "";
+    renderFieldMarkers();
+  }
+}
+
+function renderFieldMarkers() {
+  const group = document.getElementById("hitMarkersGroup");
+  group.innerHTML = "";
+
+  for (let i = 0; i < 9; i++) {
+    if (i !== currentPAIndex) renderSingleMarker(group, i, false);
+  }
+  renderSingleMarker(group, currentPAIndex, true);
+}
+
+function renderSingleMarker(container, idx, isCur) {
+  const r = records[currentInning][idx];
+  if (r.hitX === null || r.hitY === null) return;
+
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.className = isCur ? "hit-marker-group cur-marker" : "hit-marker-group other-marker";
+  
+  if (isCur) {
+    g.onclick = (e) => handleMarkerClick(idx, e);
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = `打序 ${idx+1} (當前打席)：點擊可刪除此落點`;
+    g.appendChild(title);
+  }
+
+  const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  circle.setAttribute("cx", r.hitX);
+  circle.setAttribute("cy", r.hitY);
+  circle.setAttribute("r", isCur ? "13" : "11");
+  circle.setAttribute("fill", isCur ? "#ef4444" : "#1e3a8a");
+  circle.setAttribute("stroke", "#fff");
+  circle.setAttribute("stroke-width", "2");
+
+  const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  text.setAttribute("x", r.hitX);
+  text.setAttribute("y", r.hitY + 4);
+  text.setAttribute("fill", "#fff");
+  text.setAttribute("font-size", isCur ? "13" : "11");
+  text.setAttribute("font-weight", "bold");
+  text.setAttribute("text-anchor", "middle");
+  text.textContent = idx + 1;
+
+  g.appendChild(circle);
+  g.appendChild(text);
+
+  if (r.hitType) {
+    const typeBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    typeBg.setAttribute("x", r.hitX + 13);
+    typeBg.setAttribute("y", r.hitY - 10);
+    typeBg.setAttribute("width", "18");
+    typeBg.setAttribute("height", "18");
+    typeBg.setAttribute("rx", "3");
+    typeBg.setAttribute("fill", r.hitType === "滾" ? "#0284c7" : "#d97706");
+
+    const typeText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    typeText.setAttribute("x", r.hitX + 22);
+    typeText.setAttribute("y", r.hitY + 3);
+    typeText.setAttribute("fill", "#fff");
+    typeText.setAttribute("font-size", "11");
+    typeText.setAttribute("font-weight", "bold");
+    typeText.setAttribute("text-anchor", "middle");
+    typeText.textContent = r.hitType;
+
+    g.appendChild(typeBg);
+    g.appendChild(typeText);
+  }
+  container.appendChild(g);
+}
+
+/* ================= 名單手動設定視窗 ================= */
+function openRosterModal() {
+  document.getElementById("awayRosterAInput").value = teamPools.A.A.join("\n");
+  document.getElementById("awayRosterBInput").value = teamPools.A.B.join("\n");
+  document.getElementById("awayRosterSubInput").value = teamPools.A.Sub.join("\n");
+
+  document.getElementById("homeRosterAInput").value = teamPools.B.A.join("\n");
+  document.getElementById("homeRosterBInput").value = teamPools.B.B.join("\n");
+  document.getElementById("homeRosterSubInput").value = teamPools.B.Sub.join("\n");
+
+  document.getElementById("rosterModal").style.display = "flex";
+}
+function closeRosterModal() {
+  document.getElementById("rosterModal").style.display = "none";
+}
+function saveRosterModal() {
+  const parseList = (id) => document.getElementById(id).value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
+
+  teamPools.A.A = parseList("awayRosterAInput");
+  teamPools.A.B = parseList("awayRosterBInput");
+  teamPools.A.Sub = parseList("awayRosterSubInput");
+
+  teamPools.B.A = parseList("homeRosterAInput");
+  teamPools.B.B = parseList("homeRosterBInput");
+  teamPools.B.Sub = parseList("homeRosterSubInput");
+
+  rebuildLineupsFromPools();
+  renderLineupTable();
+  closeRosterModal();
+}
+
+/* ================= 全場大表 ================= */
+function toggleView(view) {
+  if (view === 'record') {
+    document.getElementById("recordView").style.display = "grid";
+    document.getElementById("summaryView").style.display = "none";
+  } else {
+    buildFullSummary();
+    document.getElementById("recordView").style.display = "none";
+    document.getElementById("summaryView").style.display = "block";
+  }
+}
+
+function createMiniBaseSvg(b1, b2, b3) {
+  return `
+    <svg style="width:30px; height:30px;" viewBox="0 0 160 100">
+      <polygon points="80,10 98,28 80,46 62,28" fill="${b2 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
+      <polygon points="36,46 54,64 36,82 18,64" fill="${b3 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
+      <polygon points="124,46 142,64 124,82 106,64" fill="${b1 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
+    </svg>
+  `;
+}
+
+function buildFullSummary() {
+  const container = document.getElementById("summaryTableContainer");
+  
+  const awayScores = [0, 0, 0, 0];
+  const homeScores = [0, 0, 0, 0];
+  for (let inn = 0; inn < 8; inn++) {
+    for (let p = 0; p < 9; p++) {
+      const s = records[inn][p].score;
+      if (inn % 2 === 0) awayScores[Math.floor(inn / 2)] += s;
+      else homeScores[Math.floor(inn / 2)] += s;
+    }
+  }
+
+  const awayTeamName = teamPools[matchOrder.away].name;
+  const homeTeamName = teamPools[matchOrder.home].name;
+
+  let html = `
+    <table class="summary-table" style="margin-bottom:8px;">
+      <tr>
+        <th style="width:120px;">隊伍 \\ 局數</th><th>1 (A組)</th><th>2 (B組)</th><th>3 (A組)</th><th>4 (B組)</th><th>總分 (R)</th>
+      </tr>
+      <tr>
+        <td><b>先攻 (${awayTeamName})</b></td>${awayScores.map(s => `<td>${s}</td>`).join('')}<td><b>${awayScores.reduce((a,b)=>a+b,0)}</b></td>
+      </tr>
+      <tr>
+        <td><b>後攻 (${homeTeamName})</b></td>${homeScores.map(s => `<td>${s}</td>`).join('')}<td><b>${homeScores.reduce((a,b)=>a+b,0)}</b></td>
+      </tr>
+    </table>
+
+    <table class="summary-table">
+      <thead>
+        <tr>
+          <th style="width:28px;">打序</th>
+          <th style="width:85px;">1 ▲ (先-${awayTeamName})</th><th style="width:85px;">2 ▲</th><th style="width:85px;">3 ▲</th><th style="width:85px;">4 ▲</th>
+          <th style="width:28px;">打序</th>
+          <th style="width:85px;">1 ▼ (後-${homeTeamName})</th><th style="width:85px;">2 ▼</th><th style="width:85px;">3 ▼</th><th style="width:85px;">4 ▼</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  for (let i = 0; i < 9; i++) {
+    html += `<tr>`;
+    // 先攻打序 (1~4局)
+    html += `<td><b>${i+1}</b></td>`;
+    for (let inn = 0; inn < 8; inn += 2) {
+      const p = inningLineups[inn][i];
+      const r = records[inn][i];
+      const outsStr = (r.outs && r.outs.length > 0) ? r.outs.join(',') : '';
+      const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
+      const posDisplay = p.pos ? `(${p.pos})` : '';
+      
+      html += `
+        <td>
+          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">${posDisplay}</span></div>
+          ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
+          <div style="font-size:10px; color:#c00;">${info || '-'}</div>
+        </td>
+      `;
+    }
+
+    // 後攻打序 (1~4局)
+    html += `<td><b>${i+1}</b></td>`;
+    for (let inn = 1; inn < 8; inn += 2) {
+      const p = inningLineups[inn][i];
+      const r = records[inn][i];
+      const outsStr = (r.outs && r.outs.length > 0) ? r.outs.join(',') : '';
+      const info = `${r.hitType ? r.hitType+' ' : ''}${outsStr ? '出:'+outsStr : ''}${r.score ? ' +'+r.score : ''}`;
+      const posDisplay = p.pos ? `(${p.pos})` : '';
+      
+      html += `
+        <td>
+          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">${posDisplay}</span></div>
+          ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
+          <div style="font-size:10px; color:#c00;">${info || '-'}</div>
+        </td>
+      `;
+    }
+    html += `</tr>`;
+  }
+
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+
+  // 底部落點圖
+  const miniContainer = document.getElementById("summaryMiniFields");
+  miniContainer.innerHTML = "";
+  for (let inn = 0; inn < 8; inn++) {
+    const meta = getInningMeta(inn);
+    let dots = "";
+    for (let i = 0; i < 9; i++) {
+      const r = records[inn][i];
+      if (r.hitX !== null) {
+        dots += `<circle cx="${r.hitX}" cy="${r.hitY}" r="14" fill="#1e3a8a"/>`;
+        dots += `<text x="${r.hitX}" y="${r.hitY+4}" fill="#fff" font-size="11" font-weight="bold" text-anchor="middle">${i+1}${r.hitType||''}</text>`;
+      }
+    }
+    miniContainer.innerHTML += `
+      <div class="mini-field-card">
+        <div style="font-size:11px; font-weight:bold;">${meta.name} (${meta.title})</div>
+        <svg viewBox="0 0 500 450" style="width:100%; height:auto;">
+          <path d="M 250 380 L 30 160 A 311 311 0 0 1 470 160 Z" fill="#fafafa" stroke="#333" stroke-width="4"/>
+          <polygon points="250,380 150,280 250,180 350,280" fill="none" stroke="#555" stroke-width="3"/>
+          ${dots}
+        </svg>
+      </div>
+    `;
+  }
+}
+</script>
+</body>
+</html>
