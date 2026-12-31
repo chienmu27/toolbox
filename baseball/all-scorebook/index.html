@@ -18,7 +18,7 @@
   body { margin: 0; padding: 10px; background: #f8fafc; color: #111; user-select: none; }
   .app-container { max-width: 1250px; margin: 0 auto; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
 
-  /* 需求 1：單列工具列佈局，完全不換行，節省垂直空間 */
+  /* 單列工具列佈局 */
   .toolbar {
     display: flex;
     flex-wrap: nowrap;
@@ -51,7 +51,7 @@
   button.btn-gray { background: var(--gray); }
   button.btn-swap { background: #8b5cf6; }
 
-  /* 需求 5：狀態燈號 */
+  /* 狀態燈號 */
   .sync-status {
     font-size: 11px;
     padding: 3px 6px;
@@ -68,6 +68,15 @@
 
   /* 記錄主畫面 */
   .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
+
+  /* 左側欄位容器 */
+  .left-sidebar {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #fff;
+    padding-bottom: 6px;
+  }
 
   /* 左側名單 */
   .lineup-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 13px; }
@@ -102,6 +111,47 @@
     font-size: 14px;
   }
   .order-tag:active { cursor: grabbing; background: #cbd5e1; }
+
+  /* 本次新增：守備位置英中對照卡片 */
+  .pos-legend-box {
+    margin: 8px 6px 4px 6px;
+    padding: 8px 6px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #f8fafc;
+  }
+  .pos-legend-title {
+    font-weight: bold;
+    text-align: center;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed #cbd5e1;
+    color: #1e3a8a;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+  }
+  .pos-legend-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    text-align: center;
+  }
+  .pos-legend-item {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 4px 2px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #334155;
+  }
+  .pos-legend-item b {
+    color: #2563eb;
+    font-size: 11px;
+  }
 
   /* 右側控制面板 */
   .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
@@ -336,14 +386,13 @@
 <body>
 
 <div class="app-container">
-  <!-- 需求 1：所有控制項目整合在同一列，文字精簡 -->
+  <!-- 單列工具列 -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
       <select id="inningSelect" onchange="changeInning(this.value)"></select>
     </div>
 
-    <!-- 需求 1：刪除「來源：」改為「名冊：」；刪除「同步名冊」改為「同步」 -->
     <div class="toolbar-group">
       <label>名冊：</label>
       <select id="battleSheetSelect" onchange="changeBattleSheet(this.value)">
@@ -353,11 +402,9 @@
         <option value="3">對戰表 4</option>
       </select>
       <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步</button>
-      <!-- 需求 5：簡化為「已同步」 -->
       <span id="syncStatusBadge" class="sync-status sync-local">⚪ 未同步</span>
     </div>
 
-    <!-- 需求 2、3、4：按鈕文字精簡並排於同一橫列 -->
     <div class="toolbar-group">
       <button class="btn-swap" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
       <button class="btn-gray" onclick="openRosterModal()">📋 名單查看</button>
@@ -368,18 +415,39 @@
 
   <!-- 1. 記錄主畫面 -->
   <div id="recordView" class="record-view">
-    <!-- 左側名單 -->
-    <div>
-      <table class="lineup-table">
-        <thead>
-          <tr>
-            <th style="width: 75px;">守位</th>
-            <th id="teamNameHeader">A隊 (A組)</th>
-            <th style="width: 48px;">打序</th>
-          </tr>
-        </thead>
-        <tbody id="lineupTableBody"></tbody>
-      </table>
+    <!-- 左側名單 + 本次新增的守備代號對照表 -->
+    <div class="left-sidebar">
+      <div>
+        <table class="lineup-table">
+          <thead>
+            <tr>
+              <th style="width: 75px;">守位</th>
+              <th id="teamNameHeader">A隊 (A組)</th>
+              <th style="width: 48px;">打序</th>
+            </tr>
+          </thead>
+          <tbody id="lineupTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- 本次新增：填補左下角空白區域的守備對照表 -->
+      <div class="pos-legend-box">
+        <div class="pos-legend-title">守備位置英中對照表</div>
+        <div class="pos-legend-grid">
+          <!-- 投捕 -->
+          <div class="pos-legend-item"><b>P</b> 投手(1)</div>
+          <div class="pos-legend-item"><b>C</b> 捕手(2)</div>
+          <div class="pos-legend-item"><b>SS</b> 游擊(6)</div>
+          <!-- 內野 -->
+          <div class="pos-legend-item"><b>1B</b> 一壘(3)</div>
+          <div class="pos-legend-item"><b>2B</b> 二壘(4)</div>
+          <div class="pos-legend-item"><b>3B</b> 三壘(5)</div>
+          <!-- 外野 -->
+          <div class="pos-legend-item"><b>LF</b> 左外(7)</div>
+          <div class="pos-legend-item"><b>CF</b> 中外(8)</div>
+          <div class="pos-legend-item"><b>RF</b> 右外(9)</div>
+        </div>
+      </div>
     </div>
 
     <!-- 右側面板 -->
@@ -526,9 +594,9 @@ const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 /** 4 組試算表 ID */
 const BATTLE_SHEETS = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
-  { name: "對戰表 2", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
-  { name: "對戰表 3", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
-  { name: "對戰表 4", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" }
+  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" },
+  { name: "對戰表 3", id: "1x1h4Lpx-lqOROPy7wfBgNmMgamAPpCYZYcvsPItEjL0" },
+  { name: "對戰表 4", id: "1txFu9YB_J-sPaucesHNqjPSUq4Xuqr9JoJtu1A-Kpiw" }
 ];
 
 let currentSheetIdx = 0;
