@@ -582,7 +582,7 @@
   </div>
 </div>
 
-<!-- 打擊表現選擇視窗 -->
+<!-- 打擊表現選擇視窗 (已刪除 H 安打，點擊清除連動清空壘包) -->
 <div id="battingModal" class="modal-backdrop">
   <div class="batting-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
@@ -590,12 +590,15 @@
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeBattingResultModal()">✕</button>
     </div>
 
+    <!-- 1. 安打類 (已移除 H 安打，維持 1B、2B、3B、HR 對稱排版) -->
     <div class="batting-group-title">安打類 (安全上壘)</div>
     <div class="batting-grid" id="gridHit"></div>
 
+    <!-- 2. 出局類 -->
     <div class="batting-group-title">出局類 (含甩棒出局)</div>
     <div class="batting-grid" id="gridOut"></div>
 
+    <!-- 需求1：清除打擊記錄連動一併清除壘包 -->
     <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 10px;">
       <button class="btn-gray" style="background:#ef4444;" onclick="selectBattingResult('')">清除打擊記錄</button>
       <button class="btn-gray" onclick="closeBattingResultModal()">關閉視窗</button>
@@ -661,6 +664,10 @@ const ACCOUNT_SHEET_ID = "1nHC96r8SI31eZgP9ZHC6DSb0FWbjagCitgBnXNHuZ00";
 
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
+/** 
+ * 打擊表現配置表：
+ * 需求2：已刪除「H 安打」，安打類保留 1B, 2B, 3B, HR 四項
+ */
 const BATTING_RECORDS_DATA = [
   { code: "1B", name: "一壘安打",   category: "hit", desc: "擊球後上一壘" },
   { code: "2B", name: "二壘安打",   category: "hit", desc: "擊球後上二壘" },
@@ -921,7 +928,7 @@ function logout() {
   }
 }
 
-/* ================= Excel 匯入與範本下載核心功能 ================= */
+/* ================= 2. Excel 匯入與範本下載核心功能 ================= */
 function downloadExcelTemplate() {
   const templateData = [
     ["打序", "54", "A隊守位", "52", "B隊守位"],
@@ -1656,13 +1663,15 @@ function closeBattingResultModal() {
 }
 
 /** 
- * 核心修改：精確設定打者到達之壘位，其他壘位預設留白，若有其他跑者由學生點擊填入
+ * 核心修改：
+ * 1. 登記安打時精準設定壘包跑者
+ * 2. 清除打擊記錄時一併清空一、二、三壘壘包記錄
  */
 function selectBattingResult(code) {
   const rec = records[currentInning][currentPAIndex];
   rec.battingResult = code;
 
-  if (code === "1B" || code === "H") {
+  if (code === "1B") {
     // 一壘安打：跑者在一壘，二三壘留白
     rec.b1 = true;
     rec.b2 = false;
@@ -1683,15 +1692,25 @@ function selectBattingResult(code) {
     rec.b2 = false;
     rec.b3 = false;
     rec.score = Math.max(1, rec.score);
+  } else if (code === "") {
+    // 需求1：清除打擊記錄時，一併清空一、二、三壘壘包
+    rec.b1 = false;
+    rec.b2 = false;
+    rec.b3 = false;
   }
 
   closeBattingResultModal();
   loadCurrentPADisplay();
 }
 
+/** 主畫面卡片上的「✕」清除：同樣一併清空壘包記錄 */
 function clearBattingResult(evt) {
   if (evt) evt.stopPropagation();
-  records[currentInning][currentPAIndex].battingResult = "";
+  const rec = records[currentInning][currentPAIndex];
+  rec.battingResult = "";
+  rec.b1 = false;
+  rec.b2 = false;
+  rec.b3 = false;
   loadCurrentPADisplay();
 }
 
