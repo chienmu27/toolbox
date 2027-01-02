@@ -227,14 +227,14 @@
   .choice-name { font-weight: bold; font-size: 13px; }
   .choice-desc { font-size: 11px; opacity: 0.85; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* 得分調整步進器 (已修正＋與－文字顏色) */
+  /* 得分調整步進器 */
   .score-stepper { display: flex; align-items: center; gap: 6px; }
   .step-btn {
     width: 32px;
     height: 32px;
     border: 1px solid var(--border-color);
     background: #ffffff;
-    color: #111111 !important; /* 強制深黑色文字，避免被 button { color:#fff } 覆蓋 */
+    color: #111111 !important;
     font-size: 20px;
     font-weight: 900;
     line-height: 1;
@@ -458,7 +458,7 @@
           </div>
         </div>
 
-        <!-- 得分欄位 (已修正＋與－顯示) -->
+        <!-- 得分欄位 -->
         <div class="grid-col">
           <div class="grid-header">得分</div>
           <div class="grid-content">
@@ -922,13 +922,10 @@ function logout() {
   }
 }
 
-/* ================= 2. Excel 匯入與範本下載核心功能 ================= */
-
-/** 下載 Excel 標準範本：使用虛擬名字，並包含 1~18 棒與 11 名候補球員 */
+/* ================= Excel 匯入與範本下載核心功能 ================= */
 function downloadExcelTemplate() {
   const templateData = [
     ["打序", "54", "A隊守位", "52", "B隊守位"],
-    // 先發 A組 (1~9棒)
     [1, "選手A01", "1B", "選手B01", "3B"],
     [2, "選手A02", "LF", "選手B02", "SS"],
     [3, "選手A03", "RF", "選手B03", "CF"],
@@ -938,7 +935,6 @@ function downloadExcelTemplate() {
     [7, "選手A07", "CF", "選手B07", "1B"],
     [8, "選手A08", "2B", "選手B08", "RF"],
     [9, "選手A09", "P",  "選手B09", "C"],
-    // 先發 B組 (10~18棒)
     [10, "選手A10", "3B", "選手B10", "LF"],
     [11, "選手A11", "SS", "選手B11", "1B"],
     [12, "選手A12", "CF", "選手B12", "RF"],
@@ -948,7 +944,6 @@ function downloadExcelTemplate() {
     [16, "選手A16", "1B", "選手B16", "CF"],
     [17, "選手A17", "RF", "選手B17", "2B"],
     [18, "選手A18", "C",  "選手B18", "P"],
-    // 候補名單 (打序標註「候補」，守位留空，共11名)
     ["候補", "選手A候補1",  "", "選手B候補1",  ""],
     ["候補", "選手A候補2",  "", "選手B候補2",  ""],
     ["候補", "選手A候補3",  "", "選手B候補3",  ""],
@@ -1661,14 +1656,35 @@ function closeBattingResultModal() {
   document.getElementById("battingModal").style.display = "none";
 }
 
+/** 
+ * 核心修改：精確設定打者到達之壘位，其他壘位預設留白，若有其他跑者由學生點擊填入
+ */
 function selectBattingResult(code) {
   const rec = records[currentInning][currentPAIndex];
   rec.battingResult = code;
 
-  if (code === "1B") rec.b1 = true;
-  else if (code === "2B") rec.b2 = true;
-  else if (code === "3B") rec.b3 = true;
-  else if (code === "HR") rec.score = Math.max(1, rec.score);
+  if (code === "1B" || code === "H") {
+    // 一壘安打：跑者在一壘，二三壘留白
+    rec.b1 = true;
+    rec.b2 = false;
+    rec.b3 = false;
+  } else if (code === "2B") {
+    // 二壘安打：跑者跑至二壘，一壘與三壘留白
+    rec.b1 = false;
+    rec.b2 = true;
+    rec.b3 = false;
+  } else if (code === "3B") {
+    // 三壘安打：跑者跑至三壘，一壘與二壘留白
+    rec.b1 = false;
+    rec.b2 = false;
+    rec.b3 = true;
+  } else if (code === "HR") {
+    // 全壘打：跑者回本壘得分，所有壘包留白，得分保底 +1
+    rec.b1 = false;
+    rec.b2 = false;
+    rec.b3 = false;
+    rec.score = Math.max(1, rec.score);
+  }
 
   closeBattingResultModal();
   loadCurrentPADisplay();
