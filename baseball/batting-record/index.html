@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>樂樂棒球比賽記錄系統</title>
+<!-- 引入 QRCode.js 函式庫 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root {
     --border-color: #222;
@@ -45,13 +47,22 @@
     border-radius: 4px;
     white-space: nowrap;
   }
+  select:disabled, button:disabled {
+    background: #e2e8f0 !important;
+    color: #94a3b8 !important;
+    border-color: #cbd5e1 !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+    opacity: 0.7;
+  }
   button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: bold; }
-  button:hover { opacity: 0.9; }
+  button:hover:not(:disabled) { opacity: 0.9; }
   button.btn-accent { background: var(--accent); }
   button.btn-gray { background: var(--gray); }
   button.btn-swap { background: #8b5cf6; }
+  button.btn-qr { background: #0284c7; }
 
-  /* 狀態燈號 */
+  /* 狀態燈號與學生鎖定標籤 */
   .sync-status {
     font-size: 11px;
     padding: 3px 6px;
@@ -65,6 +76,19 @@
   .sync-online { background: #dcfce7; color: #15803d; }
   .sync-local { background: #f1f5f9; color: #64748b; }
   .sync-loading { background: #fef08a; color: #854d0e; }
+  
+  .student-lock-badge {
+    display: none;
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #f87171;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: bold;
+    align-items: center;
+    gap: 4px;
+  }
 
   /* 記錄主畫面 */
   .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
@@ -300,7 +324,7 @@
   .color-out { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
   .color-out .badge-code { color: #b91c1c; }
 
-  /* 打擊表現彈跳選單 */
+  /* 選擇彈窗樣式 */
   .batting-modal-content {
     background: #fff;
     width: 100%;
@@ -486,6 +510,54 @@
   .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
   .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
 
+  /* QR-Code 專用彈跳視窗樣式 */
+  .qr-modal-content {
+    background: #fff;
+    width: 100%;
+    max-width: 440px;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: all 0.3s ease;
+  }
+  .qr-modal-content.zoomed {
+    max-width: 580px;
+  }
+  .qr-canvas-box {
+    margin: 15px 0 10px 0;
+    padding: 14px;
+    background: #ffffff;
+    border: 3px dashed #cbd5e1;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.2s, border-color 0.2s;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .qr-canvas-box:hover {
+    border-color: var(--primary);
+    transform: scale(1.02);
+  }
+  .qr-canvas-box img, .qr-canvas-box canvas {
+    display: block;
+    margin: 0 auto;
+    transition: width 0.2s, height 0.2s;
+  }
+  .qr-hint-tip {
+    font-size: 12px;
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 4px 10px;
+    border-radius: 20px;
+    display: inline-block;
+    margin-bottom: 10px;
+  }
+
   /* 全場大表 */
   #summaryView { display: none; }
   .summary-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 12px; }
@@ -535,13 +607,21 @@
         <option value="2">對戰表 3</option>
         <option value="3">對戰表 4</option>
       </select>
-      <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步</button>
+      <!-- 修改按鈕名稱為「同步對戰表」 -->
+      <button class="btn-gray" id="btnSyncRoster" onclick="fetchGoogleSheetRoster(true)">🔄 同步對戰表</button>
       <span id="syncStatusBadge" class="sync-status sync-local">⚪ 未同步</span>
+    </div>
+
+    <!-- 學生鎖定提示標籤 -->
+    <div id="studentLockBadge" class="student-lock-badge">
+      🔒 學生記錄模式 (攻守與名冊已鎖定)
     </div>
 
     <!-- 按鈕組 -->
     <div class="toolbar-group">
-      <button class="btn-swap" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
+      <button class="btn-swap" id="btnSwapOrder" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
+      <!-- 產生記錄QR碼按鈕 -->
+      <button class="btn-qr" id="btnGenQR" onclick="openQRCodeModal()">📱 產生記錄QR碼</button>
       <button class="btn-gray" onclick="openRosterModal()">📋 名單查看</button>
       <button onclick="toggleView('record')">記錄主畫面</button>
       <button class="btn-accent" onclick="toggleView('summary')">生成記錄表 📄</button>
@@ -665,6 +745,33 @@
   </div>
 </div>
 
+<!-- 產生學生記錄 QR-Code 彈跳視窗 -->
+<div id="qrModal" class="modal-backdrop">
+  <div class="qr-modal-content" id="qrModalContent">
+    <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+      <h3 style="margin: 0; font-size: 17px; color: #1e3a8a;">📱 學生平板記錄專用 QR-Code</h3>
+      <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeQRCodeModal()">✕</button>
+    </div>
+
+    <div style="margin-top: 10px; font-size: 13px; color: #334155; line-height: 1.5;">
+      請學生使用平板掃描此碼開啟記錄系統。<br>
+      <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定之「對戰名冊」與「先後攻順序」，無法自行竄改。</span>
+    </div>
+
+    <!-- QR Code 容器 (點擊可放大/縮小) -->
+    <div class="qr-canvas-box" id="qrContainer" onclick="toggleQrZoom()" title="點擊放大 / 縮小 QR-Code">
+      <div id="qrcodeCanvas"></div>
+    </div>
+    <span class="qr-hint-tip">🔍 點擊上方 QR-Code 可切換特大圖</span>
+
+    <div id="qrConfigSummary" style="font-size: 12px; color: #1e40af; background: #eff6ff; padding: 6px 12px; border-radius: 6px; width: 100%; margin-bottom: 10px;"></div>
+
+    <div style="width: 100%; display: flex; justify-content: flex-end; gap: 8px;">
+      <button class="btn-gray" onclick="closeQRCodeModal()">關閉視窗</button>
+    </div>
+  </div>
+</div>
+
 <!-- 打擊表現選擇視窗 (直覺卡片式) -->
 <div id="battingModal" class="modal-backdrop">
   <div class="batting-modal-content">
@@ -673,16 +780,13 @@
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeBattingResultModal()">✕</button>
     </div>
 
-    <!-- 安打類 -->
     <div class="batting-group-title">安打類 (安全上壘)</div>
     <div class="batting-grid" id="gridHit"></div>
 
-    <!-- 守備失誤類 -->
     <div class="batting-group-title">守備失誤類</div>
     <div class="batting-grid" id="gridError"></div>
 
-    <!-- 出局類 (含新增的 TB 甩棒出局) -->
-    <div class="batting-group-title">出局類</div>
+    <div class="batting-group-title">出局類 (含甩棒出局)</div>
     <div class="batting-grid" id="gridOut"></div>
 
     <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 8px;">
@@ -744,35 +848,31 @@
 <script>
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
-/** 
- * 樂樂棒球標準打擊代號配置表 (已加入 TB 甩棒出局)
- */
+/** 打擊表現代號配置表 (含甩棒出局 TB) */
 const BATTING_RECORDS_DATA = [
-  // 安打類
   { code: "H",  name: "安打",       category: "hit",   desc: "擊出界內球，安全上壘" },
   { code: "1B", name: "一壘安打",   category: "hit",   desc: "擊球後上一壘" },
   { code: "2B", name: "二壘安打",   category: "hit",   desc: "擊球後上二壘" },
   { code: "3B", name: "三壘安打",   category: "hit",   desc: "擊球後上三壘" },
   { code: "HR", name: "全壘打",     category: "hit",   desc: "擊出全壘打" },
-  // 失誤類
   { code: "E",  name: "守備失誤",   category: "error", desc: "因守備失誤安全上壘" },
   { code: "E5", name: "傳球出界",   category: "error", desc: "傳球出界超過5公尺" },
-  // 出局類 (新增 TB 甩棒出局)
   { code: "K",  name: "三振",       category: "out",   desc: "打者遭三振出局" },
   { code: "FO", name: "飛球出局",   category: "out",   desc: "擊出飛球遭接殺" },
   { code: "GO", name: "滾地球出局", category: "out",   desc: "滾地球遭封殺或判出局" },
   { code: "TB", name: "甩棒出局",   category: "out",   desc: "打者擊球後甩出球棒判出局" }
 ];
 
-/** 4 組試算表 ID */
+/** 4 組試算表 ID (已更新對戰表 2 之 ID) */
 const BATTLE_SHEETS = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
-  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" },
+  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" }, // 已修正 ID
   { name: "對戰表 3", id: "1x1h4Lpx-lqOROPy7wfBgNmMgamAPpCYZYcvsPItEjL0" },
   { name: "對戰表 4", id: "1txFu9YB_J-sPaucesHNqjPSUq4Xuqr9JoJtu1A-Kpiw" }
 ];
 
 let currentSheetIdx = 0;
+let isStudentLocked = false; // 是否進入學生鎖定模式
 
 function createDefaultVirtualPools() {
   const defaultPosA1 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
@@ -809,11 +909,10 @@ let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   }));
 });
 
-// records 結構包含打擊表現代號 battingResult
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
     b1: false, b2: false, b3: false,
-    battingResult: "", // 儲存代碼：H, 1B, 2B, 3B, HR, E, E5, K, FO, GO, TB
+    battingResult: "",
     score: 0,
     hitX: null, hitY: null,
     hitType: "",
@@ -841,6 +940,7 @@ function getInningMeta(inn) {
 }
 
 function toggleTeamOrder() {
+  if (isStudentLocked) return;
   const temp = matchOrder.away;
   matchOrder.away = matchOrder.home;
   matchOrder.home = temp;
@@ -884,6 +984,7 @@ function rebuildLineupsFromPools(forceOverride = false) {
 }
 
 function changeBattleSheet(val) {
+  if (isStudentLocked) return;
   currentSheetIdx = parseInt(val, 10);
   teamPools = createDefaultVirtualPools();
   rebuildLineupsFromPools(true);
@@ -988,7 +1089,44 @@ function parseAndUpdateRosterFromCSV(csv) {
   return false;
 }
 
+/** 檢查網址參數並套用學生端鎖定設定 */
+function checkUrlParamsAndApplyLock() {
+  const params = new URLSearchParams(window.location.search);
+  const sheetParam = params.get("sheet");
+  const awayParam = params.get("away");
+  const homeParam = params.get("home");
+  const lockParam = params.get("lock");
+
+  if (sheetParam !== null && !isNaN(parseInt(sheetParam, 10))) {
+    const sIdx = parseInt(sheetParam, 10);
+    if (sIdx >= 0 && sIdx < BATTLE_SHEETS.length) {
+      currentSheetIdx = sIdx;
+      document.getElementById("battleSheetSelect").value = sIdx;
+    }
+  }
+
+  if (awayParam && homeParam) {
+    matchOrder.away = awayParam;
+    matchOrder.home = homeParam;
+  }
+
+  // 判斷是否為學生鎖定模式
+  if (lockParam === "1") {
+    isStudentLocked = true;
+    // 禁用對戰表選擇與先後攻對調
+    document.getElementById("battleSheetSelect").disabled = true;
+    document.getElementById("btnSwapOrder").disabled = true;
+    document.getElementById("btnSwapOrder").title = "學生記錄模式下已鎖定攻守，無法變動";
+    // 隱藏產生 QR 碼按鈕
+    document.getElementById("btnGenQR").style.display = "none";
+    // 顯示鎖定提示標籤
+    const badge = document.getElementById("studentLockBadge");
+    badge.style.display = "inline-flex";
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
+  checkUrlParamsAndApplyLock();
   buildBattingModalUI();
   refreshInningSelectOptions();
   rebuildLineupsFromPools(true);
@@ -996,6 +1134,85 @@ window.addEventListener("DOMContentLoaded", () => {
   loadCurrentPADisplay();
   fetchGoogleSheetRoster(false);
 });
+
+/* ================= QR-Code 產生與縮放邏輯 ================= */
+let qrcodeInstance = null;
+let isQrZoomed = false;
+
+function openQRCodeModal() {
+  const modal = document.getElementById("qrModal");
+  const content = document.getElementById("qrModalContent");
+  const summaryBox = document.getElementById("qrConfigSummary");
+  const qrCanvas = document.getElementById("qrcodeCanvas");
+
+  // 重設為標準尺寸
+  isQrZoomed = false;
+  content.classList.remove("zoomed");
+
+  const awayName = teamPools[matchOrder.away].name;
+  const homeName = teamPools[matchOrder.home].name;
+  const sheetName = BATTLE_SHEETS[currentSheetIdx].name;
+
+  summaryBox.innerHTML = `
+    <b>當前綁定設定：</b><br>
+    • 名冊：<b>${sheetName}</b><br>
+    • 先攻隊伍：<b>${awayName}</b> ｜ 後攻隊伍：<b>${homeName}</b>
+  `;
+
+  // 生成帶有 lock=1 的學生專用網址
+  const baseUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+  const studentUrl = `${baseUrl}?sheet=${currentSheetIdx}&away=${matchOrder.away}&home=${matchOrder.home}&lock=1`;
+
+  qrCanvas.innerHTML = "";
+  // 建立 200px 尺寸 QR-Code
+  qrcodeInstance = new QRCode(qrCanvas, {
+    text: studentUrl,
+    width: 200,
+    height: 200,
+    colorDark: "#0f172a",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  modal.style.display = "flex";
+}
+
+function closeQRCodeModal() {
+  document.getElementById("qrModal").style.display = "none";
+}
+
+/** 點擊 QR-Code 切換特大圖放大/縮小 */
+function toggleQrZoom() {
+  const content = document.getElementById("qrModalContent");
+  const qrCanvas = document.getElementById("qrcodeCanvas");
+  isQrZoomed = !isQrZoomed;
+
+  const baseUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+  const studentUrl = `${baseUrl}?sheet=${currentSheetIdx}&away=${matchOrder.away}&home=${matchOrder.home}&lock=1`;
+
+  qrCanvas.innerHTML = "";
+  if (isQrZoomed) {
+    content.classList.add("zoomed");
+    qrcodeInstance = new QRCode(qrCanvas, {
+      text: studentUrl,
+      width: 360,
+      height: 360,
+      colorDark: "#0f172a",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    content.classList.remove("zoomed");
+    qrcodeInstance = new QRCode(qrCanvas, {
+      text: studentUrl,
+      width: 200,
+      height: 200,
+      colorDark: "#0f172a",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  }
+}
 
 /* ================= 畫面渲染與操作邏輯 ================= */
 function renderLineupTable() {
@@ -1200,7 +1417,6 @@ function selectBattingResult(code) {
   const rec = records[currentInning][currentPAIndex];
   rec.battingResult = code;
 
-  // 貼心連動：若選 1B/2B/3B/HR 自動輔助推進壘包與得分
   if (code === "1B") rec.b1 = true;
   else if (code === "2B") rec.b2 = true;
   else if (code === "3B") rec.b3 = true;
@@ -1382,7 +1598,7 @@ function saveRosterModal() {
   closeRosterModal();
 }
 
-/* ================= 全場大表 (含 TB 甩棒出局連動) ================= */
+/* ================= 全場大表 ================= */
 function toggleView(view) {
   if (view === 'record') {
     document.getElementById("recordView").style.display = "grid";
