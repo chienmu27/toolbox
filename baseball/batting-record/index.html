@@ -227,9 +227,28 @@
   .choice-name { font-weight: bold; font-size: 13px; }
   .choice-desc { font-size: 11px; opacity: 0.85; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* 得分 & 壘位 */
+  /* 得分調整步進器 (已修正＋與－文字顏色) */
   .score-stepper { display: flex; align-items: center; gap: 6px; }
-  .step-btn { width: 32px; height: 32px; border: 1px solid var(--border-color); background: #fff; font-size: 18px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .step-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-color);
+    background: #ffffff;
+    color: #111111 !important; /* 強制深黑色文字，避免被 button { color:#fff } 覆蓋 */
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .step-btn:hover {
+    background: #f1f5f9;
+    color: #000000 !important;
+  }
   .score-val { font-size: 18px; font-weight: bold; min-width: 20px; text-align: center; }
   .diamond-btn { cursor: pointer; transition: fill 0.15s ease; }
 
@@ -439,6 +458,7 @@
           </div>
         </div>
 
+        <!-- 得分欄位 (已修正＋與－顯示) -->
         <div class="grid-col">
           <div class="grid-header">得分</div>
           <div class="grid-content">
@@ -902,7 +922,7 @@ function logout() {
   }
 }
 
-/* ================= 2. Excel 匯入與範本下載核心功能 (含虛擬名字與候補名冊) ================= */
+/* ================= 2. Excel 匯入與範本下載核心功能 ================= */
 
 /** 下載 Excel 標準範本：使用虛擬名字，並包含 1~18 棒與 11 名候補球員 */
 function downloadExcelTemplate() {
@@ -943,7 +963,6 @@ function downloadExcelTemplate() {
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(templateData);
-  // 設定適當欄寬
   ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }];
 
   const wb = XLSX.utils.book_new();
@@ -1117,7 +1136,6 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("appContainer").style.display = "block";
     document.getElementById("btnLogoutBtn").style.display = "none";
     
-    // 學生端隱藏名單管理底部列
     const importBtn = document.getElementById("btnImportExcel");
     if (importBtn) importBtn.style.display = "none";
     const rosterBtn = document.getElementById("btnOpenRoster");
@@ -1370,7 +1388,6 @@ function parseAndUpdateRosterFromCSV(csv) {
         if (nameB) newPools.B.Sub.push(nameB);
       }
     } else {
-      // 處理文字標籤「候補」
       if (nameA) newPools.A.Sub.push(nameA);
       if (nameB) newPools.B.Sub.push(nameB);
     }
