@@ -431,7 +431,7 @@
 <body>
 
 <div class="app-container">
-  <!-- 單列工具列 (配色精準對照截圖) -->
+  <!-- 單列工具列 -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
@@ -455,9 +455,10 @@
     <!-- 功能與記錄表切換按鈕組 -->
     <div class="toolbar-group">
       <button class="btn-swap" id="btnSwapOrder" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
-      <button class="btn-qr" onclick="openQRModal()">📱 產生記錄QR碼</button>
+      <!-- 加入 id="btnGenQR"，學生端開啟時隱藏 -->
+      <button class="btn-qr" id="btnGenQR" onclick="openQRModal()">📱 產生記錄QR碼</button>
       <button class="btn-dark-slate" onclick="openRosterModal()">📋 名單查看</button>
-      <!-- 兩記錄表按鈕：格式與顏色完全一致 -->
+      <!-- 兩記錄表按鈕：格式與顏色完全一致 (翡翠綠) -->
       <button class="btn-record-view" onclick="toggleView('record')">📊 記錄主畫面</button>
       <button class="btn-record-view" onclick="toggleView('summary')">📄 生成記錄表</button>
     </div>
@@ -946,6 +947,7 @@ function toggleQREnlarge() {
 window.addEventListener("DOMContentLoaded", () => {
   const params = new URLSearchParams(window.location.search);
   
+  // 偵測是否為學生掃碼開啟（學生端鎖定模式）
   if (params.get("locked") === "1") {
     isStudentLocked = true;
     
@@ -958,16 +960,23 @@ window.addEventListener("DOMContentLoaded", () => {
       matchOrder.home = params.get("home");
     }
 
+    // 1. 學生端隱藏「產生記錄QR碼」按鈕
+    const qrBtn = document.getElementById("btnGenQR");
+    if (qrBtn) qrBtn.style.display = "none";
+
+    // 2. 禁用對戰表選擇選單
     const sheetSelect = document.getElementById("battleSheetSelect");
     sheetSelect.disabled = true;
     sheetSelect.style.background = "#e2e8f0";
     sheetSelect.style.cursor = "not-allowed";
 
+    // 3. 禁用先後攻對調按鈕
     const swapBtn = document.getElementById("btnSwapOrder");
     swapBtn.disabled = true;
     swapBtn.style.opacity = "0.4";
     swapBtn.style.cursor = "not-allowed";
 
+    // 4. 顯示學生鎖定徽章
     document.getElementById("lockModeBadge").style.display = "inline-flex";
   }
 
