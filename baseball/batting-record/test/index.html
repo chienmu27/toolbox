@@ -389,7 +389,6 @@
 
 <!-- 2. 系統主畫面 -->
 <div class="app-container" id="appContainer">
-  <!-- 單列工具列 -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
@@ -536,7 +535,7 @@
     </div>
 
     <div style="margin: 12px 0; font-size: 13px; color: #475569; line-height: 1.5;">
-      您可下載標準範本進行編輯，填寫完成後上傳，系統將自動解析隊伍名稱與守位，並同步寫入當前所屬帳號的 Google 試算表中！<br>
+      您可下載標準範本進行編輯，填寫完成後上傳，系統將自動解析隊伍名稱與守位，並透過專案 GAS 外接程式直接寫入 Google 試算表中！<br>
       <span style="color:#0284c7; font-weight:bold;">※ 範本內含守位下拉選單與防呆重複檢核公式，可直接於 Excel 中防呆編輯。</span>
     </div>
 
@@ -670,7 +669,13 @@
 window.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
 window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
-/** 固定寫入之 Google OAuth Client ID */
+/** 
+ * 核心設定 1：固定寫入之 GAS 專案 Web App 網址 (免開啟 Sheets API、免前端彈窗提示)
+ * 請將下方網址換為您在 Google Apps Script「部署為網頁應用程式」取得的 URL (/exec 結尾)
+ */
+const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxJ6cskvL-Vl9FB_Aq3ouPHGu5LOxd3pvc3iU4dDbOmmuswtQxEhrZR-OlwoApkijm_/exec";
+
+/** 固定寫入之 Google OAuth Client ID (用於使用者登入識別身分) */
 const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
 
 /** 帳號管理試算表 ID */
@@ -770,21 +775,6 @@ function initGoogleAuth() {
     document.getElementById("gSignInBtn"),
     { theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 260 }
   );
-}
-
-/** 
- * 核心修改 1：保證動態建立或取得 Google Sheets OAuth2 授權客戶端
- */
-function ensureTokenClient(callback) {
-  if (typeof google === "undefined" || !google.accounts || !google.accounts.oauth2) {
-    alert("Google 授權元件載入中，請稍候重試！");
-    return null;
-  }
-  return google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID,
-    scope: "https://www.googleapis.com/auth/spreadsheets",
-    callback: callback
-  });
 }
 
 async function handleGoogleSignInResponse(response) {
@@ -938,7 +928,7 @@ function logout() {
   }
 }
 
-/* ================= 2. Excel 匯入與進階範本下載 (含雲端試算表真實寫入) ================= */
+/* ================= 2. Excel 匯入與進階範本下載 ================= */
 
 /** 下載 Excel 標準範本 */
 async function downloadExcelTemplate() {
@@ -1206,16 +1196,16 @@ function renderImportPreview(rows) {
 }
 
 /** 
- * 核心修改 2：發起寫入請求，直接鎖定使用者帳號對應的 Google 試算表 ID
+ * 核心修改 2：透過 GAS 外接程式直接寫入對應試算表 (完全免 Sheets API，免授權彈窗)
  */
-function requestWriteToGoogleSheets() {
+async function requestWriteToGoogleSheets() {
   if (!parsedExcelRows || parsedExcelRows.length === 0) {
     alert("請先選擇並解析有效的 Excel 檔案！");
     return;
   }
 
   if (!currentUser) {
-    alert("請先登入 Google 帳號後再執行雲端寫入！");
+    alert("請先以教師或管理者帳號登入系統！");
     return;
   }
 
@@ -1225,7 +1215,7 @@ function requestWriteToGoogleSheets() {
     if (!confirmProceed) return;
   }
 
-  // 明確鎖定所屬試算表 ID：教師必為自己 E 欄之 ID；管理者為當前下拉所選之 ID
+  // 取得當前使用者對應的試算表 ID
   let targetSheetId = "";
   let targetSheetName = "";
 
@@ -1246,117 +1236,52 @@ function requestWriteToGoogleSheets() {
   const writeBtn = document.getElementById("btnConfirmWriteSheet");
   if (writeBtn) {
     writeBtn.disabled = true;
-    writeBtn.innerText = "⏳ 正在請求 Google 授權寫入中...";
+    writeBtn.innerText = "⏳ 正在透過 GAS 寫入雲端試算表中...";
   }
 
-  // 取得或即時建立 TokenClient 並發起 Access Token 請求
-  const client = ensureTokenClient(async (tokenResp) => {
-    if (tokenResp.error) {
-      alert("授權失敗：" + (tokenResp.error_description || tokenResp.error));
-      if (writeBtn) {
-        writeBtn.disabled = false;
-        writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
-      }
-      return;
-    }
+  // 清洗資料，確保只傳送 A1:E 欄位純文字
+  const cleanValues = parsedExcelRows.map(r => [
+    r[0] !== undefined ? String(r[0]).trim() : "",
+    r[1] !== undefined ? String(r[1]).trim() : "",
+    r[2] !== undefined ? String(r[2]).trim() : "",
+    r[3] !== undefined ? String(r[3]).trim() : "",
+    r[4] !== undefined ? String(r[4]).trim() : ""
+  ]);
 
-    if (tokenResp.access_token) {
-      if (writeBtn) writeBtn.innerText = "⏳ 正在寫入 Google 雲端試算表...";
-      await executeSheetWrite(tokenResp.access_token, targetSheetId, targetSheetName);
-    }
-
-    if (writeBtn) {
-      writeBtn.disabled = false;
-      writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
-    }
-  });
-
-  if (client) {
-    client.requestAccessToken();
-  } else {
-    if (writeBtn) {
-      writeBtn.disabled = false;
-      writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
-    }
-  }
-}
-
-/** 
- * 核心修改 3：動態偵測第一張工作表名稱，清除舊資料並執行精準寫入
- */
-async function executeSheetWrite(accessToken, targetSheetId, targetSheetName) {
   try {
-    // 1. 動態查詢該試算表的第一張工作表實際名稱 (自動相容 "工作表1" 或 "Sheet1")
-    let sheetTitle = "工作表1";
-    try {
-      const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}?fields=sheets.properties.title`, {
-        headers: { "Authorization": `Bearer ${accessToken}` }
-      });
-      if (metaRes.ok) {
-        const metaJson = await metaRes.json();
-        if (metaJson.sheets && metaJson.sheets.length > 0) {
-          sheetTitle = metaJson.sheets[0].properties.title;
-        }
-      }
-    } catch (e) {
-      console.warn("查詢工作表名稱時發生非致命錯誤，使用預設值：", e);
-    }
-
-    // 整理 A1:E 格式資料
-    const cleanValues = parsedExcelRows.map(r => [
-      r[0] !== undefined ? String(r[0]).trim() : "",
-      r[1] !== undefined ? String(r[1]).trim() : "",
-      r[2] !== undefined ? String(r[2]).trim() : "",
-      r[3] !== undefined ? String(r[3]).trim() : "",
-      r[4] !== undefined ? String(r[4]).trim() : ""
-    ]);
-
-    // 2. 先清空 A1:E60 範圍，確保不會殘留舊賽事球員
-    const clearUrl = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(sheetTitle + '!A1:E60')}:clear`;
-    await fetch(clearUrl, {
+    // 呼叫固定寫入之 GAS 專案 Web App
+    const response = await fetch(GAS_WEBAPP_URL, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${accessToken}`,
-        "Content-Type": "application/json"
-      }
-    }).catch(e => console.warn("清空舊資料範圍提示：", e));
-
-    // 3. 執行寫入 (USER_ENTERED 確保數值與文字正確保存)
-    const writeRange = `${sheetTitle}!A1:E${cleanValues.length}`;
-    const writeUrl = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(writeRange)}?valueInputOption=USER_ENTERED`;
-
-    const writeRes = await fetch(writeUrl, {
-      method: "PUT",
-      headers: {
-        "Authorization": `Bearer ${accessToken}`,
-        "Content-Type": "application/json"
+        "Content-Type": "text/plain;charset=utf-8" // 使用 text/plain 避免觸發瀏覽器 CORS Preflight
       },
       body: JSON.stringify({
-        range: writeRange,
-        majorDimension: "ROWS",
-        values: cleanValues
+        spreadsheetId: targetSheetId,
+        rows: cleanValues
       })
     });
 
-    if (!writeRes.ok) {
-      const errJson = await writeRes.json().catch(() => ({}));
-      const msg = (errJson.error && errJson.error.message) ? errJson.error.message : `HTTP ${writeRes.status}`;
-      throw new Error(msg);
+    const result = await response.json();
+
+    if (result.status === "success") {
+      applyParsedExcelToMemory();
+      alert(`🎉 成功透過 GAS 寫入雲端 Google 試算表【${targetSheetName}】！\n工作表名稱：${result.sheetTitle}\n共寫入 ${result.rowsCount} 列名單資料。`);
+      closeImportModal();
+      fetchGoogleSheetRoster(false); // 重新同步
+    } else {
+      throw new Error(result.message || "GAS 回傳寫入失敗");
     }
 
-    // 4. 同步更新記憶體與主畫面
-    applyParsedExcelToMemory();
-    alert(`🎉 成功寫入雲端 Google 試算表【${targetSheetName}】！\n系統已同步更新畫面名單。`);
-    closeImportModal();
-    // 重新從試算表抓取確認
-    fetchGoogleSheetRoster(false);
-
   } catch (err) {
-    console.error("寫入 Google 試算表失敗：", err);
-    // 發生錯誤時先套用至本機記憶體，保障賽務進行
+    console.error("GAS 寫入失敗：", err);
     applyParsedExcelToMemory();
-    alert(`⚠️ 雲端試算表寫入未完成：\n【原因】：${err.message}\n\n💡 系統已先將名單直接套用至目前主畫面供您記錄比賽！\n（若顯示 Google Sheets API 未啟用，請管理者至 Google Cloud Console 啟用該 API 服務）`);
+    alert(`⚠️ 雲端試算表寫入未完成：\n【原因】：${err.message}\n\n💡 系統已先將名單直接套用至目前主畫面供您記錄比賽！\n（請檢查 GAS 部署權限是否設為「所有人 Anyone」）`);
     closeImportModal();
+  } finally {
+    if (writeBtn) {
+      writeBtn.disabled = false;
+      writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
+    }
   }
 }
 
@@ -1426,7 +1351,6 @@ window.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // 核心修改 4：無論是否已登入，均初始化 Google 驗證服務
   initGoogleAuth();
 
   const cachedUserStr = sessionStorage.getItem("LL_USER");
