@@ -151,7 +151,7 @@
 
   /* 記錄主畫面 */
   .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
-  .left-sidebar { display: flex; direction: column; justify-content: space-between; background: #fff; padding-bottom: 6px; }
+  .left-sidebar { display: flex; flex-direction: column; justify-content: space-between; background: #fff; padding-bottom: 6px; }
 
   /* 左側名單 */
   .lineup-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 13px; }
@@ -240,14 +240,14 @@
   .field-bottom-nav { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 20; }
   .field-nav-btn { pointer-events: auto; font-size: 15px; padding: 9px 18px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.18); display: flex; align-items: center; gap: 6px; }
 
-  /* 球種對話框 */
+  /* 球種與底層功能列樣式 */
   .ball-type-modal { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ffffff; border: 2px solid #111; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); padding: 15px; z-index: 50; text-align: center; }
   .ball-type-btns { display: flex; gap: 10px; margin-top: 10px; }
   .btn-ball { padding: 8px 16px; font-size: 15px; border-radius: 4px; }
   .btn-ground { background: #0284c7; }
   .btn-fly { background: #d97706; }
 
-  /* 底部名單管理功能列 (置於右側最下方) */
+  /* 底部名單管理專用功能列 */
   .bottom-action-bar {
     display: flex;
     align-items: center;
@@ -363,7 +363,7 @@
 
 <!-- 2. 系統主畫面 -->
 <div class="app-container" id="appContainer">
-  <!-- 單列工具列 (修改項 4: 學生模式標籤已改為簡潔版) -->
+  <!-- 單列工具列 -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
@@ -378,7 +378,7 @@
     </div>
 
     <div id="userBadge" class="user-badge" style="display: none;"></div>
-    <!-- 需求 4：文字修改為 🔒 學生記錄模式 -->
+    <!-- 需求4：修改標籤為「🔒 學生記錄模式」 -->
     <div id="studentLockBadge" class="student-lock-badge">🔒 學生記錄模式</div>
 
     <div class="toolbar-group">
@@ -482,9 +482,9 @@
         </div>
       </div>
 
-      <!-- 需求 1：底部按鈕改為「📋 名單查看」，並賦予容器 ID 以便在學生模式下完全隱藏 -->
-      <div class="bottom-action-bar" id="bottomActionBar">
-        <button class="btn-import bottom-action-btn" id="btnImportExcel" onclick="openImportModal()">📥 匯入對戰表 (Excel)</button>
+      <!-- 需求1 & 3：按鈕名稱修改為「📥 匯入對戰表」與「📋 名單查看」 -->
+      <div class="bottom-action-bar">
+        <button class="btn-import bottom-action-btn" id="btnImportExcel" onclick="openImportModal()">📥 匯入對戰表</button>
         <button class="btn-gray bottom-action-btn" id="btnOpenRoster" onclick="openRosterModal()">📋 名單查看</button>
       </div>
     </div>
@@ -505,7 +505,7 @@
 <div id="importModal" class="modal-backdrop">
   <div class="import-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
-      <!-- 需求 3：修改標題為「📥 匯入對戰表」 -->
+      <!-- 需求3：修改標題為「📥 匯入對戰表」 -->
       <h3 style="margin: 0; font-size: 17px; color: #1e3a8a;">📥 匯入對戰表</h3>
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeImportModal()">✕</button>
     </div>
@@ -546,7 +546,7 @@
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeQRCodeModal()">✕</button>
     </div>
 
-    <!-- 需求 2：文字修改為「※ 學生端已鎖定目前設定。」 -->
+    <!-- 需求2：修改為「※ 學生端已鎖定目前設定。」 -->
     <div style="margin-top: 10px; font-size: 13px; color: #334155; line-height: 1.5;">
       請學生使用平板掃描此碼開啟記錄系統。<br>
       <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定。</span>
@@ -636,9 +636,7 @@
 </div>
 
 <script>
-/** 
- * 固定寫入之 Google OAuth Client ID
- */
+/** 固定寫入之 Google OAuth Client ID */
 const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
 
 /** 帳號管理試算表 ID */
@@ -1102,8 +1100,12 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("appContainer").style.display = "block";
     document.getElementById("btnLogoutBtn").style.display = "none";
     
-    // 需求 1：學生模式下徹底隱藏底部名單管理列 (包含名單查看與匯入按鈕)
-    const bottomBar = document.getElementById("bottomActionBar");
+    // 需求1：學生模式下徹底隱藏匯入對戰表、名單查看與整個底層功能列
+    const importBtn = document.getElementById("btnImportExcel");
+    if (importBtn) importBtn.style.display = "none";
+    const rosterBtn = document.getElementById("btnOpenRoster");
+    if (rosterBtn) rosterBtn.style.display = "none";
+    const bottomBar = document.querySelector(".bottom-action-bar");
     if (bottomBar) bottomBar.style.display = "none";
 
     applyStudentLock(params);
