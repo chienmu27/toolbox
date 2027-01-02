@@ -294,7 +294,7 @@
   .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
   .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
 
-  /* 匯入 Excel 專用彈跳視窗樣式 (含拖曳高亮動畫) */
+  /* 匯入 Excel 專用彈跳視窗樣式 */
   .import-modal-content {
     background: #fff;
     width: 100%;
@@ -319,7 +319,6 @@
     border-color: var(--primary);
     background: #eff6ff;
   }
-  /* 拖曳經過時的高亮動畫樣式 */
   .import-drop-zone.drag-active {
     border-color: #2563eb !important;
     background: #dbeafe !important;
@@ -528,7 +527,7 @@
   </div>
 </div>
 
-<!-- 3. Excel 匯入與範本下載視窗 (已補齊 HTML5 拖曳專用監聽器) -->
+<!-- 3. Excel 匯入與範本下載視窗 -->
 <div id="importModal" class="modal-backdrop">
   <div class="import-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
@@ -537,7 +536,7 @@
     </div>
 
     <div style="margin: 12px 0; font-size: 13px; color: #475569; line-height: 1.5;">
-      您可下載標準範本進行編輯，填寫完成後上傳，系統將自動解析隊伍名稱與守位，並同步寫入當前所選的 Google 試算表中！<br>
+      您可下載標準範本進行編輯，填寫完成後上傳，系統將自動解析隊伍名稱與守位，並同步寫入當前所屬帳號的 Google 試算表中！<br>
       <span style="color:#0284c7; font-weight:bold;">※ 範本內含守位下拉選單與防呆重複檢核公式，可直接於 Excel 中防呆編輯。</span>
     </div>
 
@@ -564,7 +563,7 @@
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
         <button class="btn-gray" onclick="closeImportModal()">取消</button>
-        <button class="btn-accent" style="background:#059669;" onclick="requestWriteToGoogleSheets()">🚀 確認並自動寫入 Google 試算表</button>
+        <button class="btn-accent" id="btnConfirmWriteSheet" style="background:#059669;" onclick="requestWriteToGoogleSheets()">🚀 確認並自動寫入 Google 試算表</button>
       </div>
     </div>
   </div>
@@ -667,7 +666,7 @@
 </div>
 
 <script>
-// 全域防護：防止使用者拖曳檔案到非目標區域時，瀏覽器預設開啟或下載檔案
+// 全域防護：防止使用者拖曳檔案到非目標區域時瀏覽器跳頁
 window.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
 window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
@@ -698,7 +697,6 @@ let currentSheetIdx = 0;
 let isStudentLocked = false;
 let currentUser = null;
 let parsedExcelRows = null;
-let tokenClient = null;
 
 function createDefaultVirtualPools() {
   const defaultPosA1 = ["1B", "LF", "RF", "C", "3B", "SS", "CF", "2B", "P"];
@@ -772,20 +770,21 @@ function initGoogleAuth() {
     document.getElementById("gSignInBtn"),
     { theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 260 }
   );
+}
 
-  if (google.accounts.oauth2) {
-    tokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: "https://www.googleapis.com/auth/spreadsheets",
-      callback: (tokenResp) => {
-        if (tokenResp.error) {
-          alert("授權失敗：" + tokenResp.error);
-          return;
-        }
-        executeSheetWrite(tokenResp.access_token);
-      }
-    });
+/** 
+ * 核心修改 1：保證動態建立或取得 Google Sheets OAuth2 授權客戶端
+ */
+function ensureTokenClient(callback) {
+  if (typeof google === "undefined" || !google.accounts || !google.accounts.oauth2) {
+    alert("Google 授權元件載入中，請稍候重試！");
+    return null;
   }
+  return google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/spreadsheets",
+    callback: callback
+  });
 }
 
 async function handleGoogleSignInResponse(response) {
@@ -939,7 +938,7 @@ function logout() {
   }
 }
 
-/* ================= 2. Excel 匯入與進階範本下載 (含拖曳與點擊雙模式上傳) ================= */
+/* ================= 2. Excel 匯入與進階範本下載 (含雲端試算表真實寫入) ================= */
 
 /** 下載 Excel 標準範本 */
 async function downloadExcelTemplate() {
@@ -1068,9 +1067,7 @@ function closeImportModal() {
   document.getElementById("importModal").style.display = "none";
 }
 
-/* ================= 核心修改：HTML5 拖曳事件處理函式 ================= */
-
-/** 拖曳檔案進入目標區塊 */
+/* ================= 拖曳事件處理 ================= */
 function handleDropZoneOver(e) {
   e.preventDefault();
   e.stopPropagation();
@@ -1079,7 +1076,6 @@ function handleDropZoneOver(e) {
   if (zone) zone.classList.add("drag-active");
 }
 
-/** 拖曳檔案離開目標區塊 */
 function handleDropZoneLeave(e) {
   e.preventDefault();
   e.stopPropagation();
@@ -1087,7 +1083,6 @@ function handleDropZoneLeave(e) {
   if (zone) zone.classList.remove("drag-active");
 }
 
-/** 檔案放置（Drop）於目標區塊 */
 function handleDropZoneDrop(e) {
   e.preventDefault();
   e.stopPropagation();
@@ -1100,7 +1095,6 @@ function handleDropZoneDrop(e) {
   }
 }
 
-/** 點擊檔案選擇器選檔 */
 function handleExcelFileSelect(event) {
   const file = event.target.files[0];
   if (file) {
@@ -1108,7 +1102,6 @@ function handleExcelFileSelect(event) {
   }
 }
 
-/** 統一處理點擊與拖曳傳入之檔案 */
 function processExcelFile(file) {
   if (!file) return;
 
@@ -1142,7 +1135,6 @@ function processExcelFile(file) {
   reader.readAsArrayBuffer(file);
 }
 
-/** 檢查上傳資料中是否有第1組或第2組守位重複的防呆檢查 */
 function checkRosterDuplicates(rows) {
   const warnings = [];
   const g1A = [], g1B = [];
@@ -1213,9 +1205,17 @@ function renderImportPreview(rows) {
   table.innerHTML = html;
 }
 
+/** 
+ * 核心修改 2：發起寫入請求，直接鎖定使用者帳號對應的 Google 試算表 ID
+ */
 function requestWriteToGoogleSheets() {
   if (!parsedExcelRows || parsedExcelRows.length === 0) {
     alert("請先選擇並解析有效的 Excel 檔案！");
+    return;
+  }
+
+  if (!currentUser) {
+    alert("請先登入 Google 帳號後再執行雲端寫入！");
     return;
   }
 
@@ -1225,47 +1225,137 @@ function requestWriteToGoogleSheets() {
     if (!confirmProceed) return;
   }
 
-  if (tokenClient) {
-    tokenClient.requestAccessToken();
+  // 明確鎖定所屬試算表 ID：教師必為自己 E 欄之 ID；管理者為當前下拉所選之 ID
+  let targetSheetId = "";
+  let targetSheetName = "";
+
+  if (currentUser.role === "管理者") {
+    const cur = userAccessibleSheets[currentSheetIdx] || userAccessibleSheets[0];
+    targetSheetId = cur ? cur.id : currentUser.sheetId;
+    targetSheetName = cur ? cur.name : "對戰表";
   } else {
-    applyParsedExcelToMemory();
-    alert("✅ 已將名單直接套用至目前主畫面！");
-    closeImportModal();
+    targetSheetId = currentUser.sheetId;
+    targetSheetName = currentUser.sheetName || "您的對戰表";
+  }
+
+  if (!targetSheetId) {
+    alert("⚠️ 查無此帳號對應的 Google 試算表 ID，請確認帳號管理表設定！");
+    return;
+  }
+
+  const writeBtn = document.getElementById("btnConfirmWriteSheet");
+  if (writeBtn) {
+    writeBtn.disabled = true;
+    writeBtn.innerText = "⏳ 正在請求 Google 授權寫入中...";
+  }
+
+  // 取得或即時建立 TokenClient 並發起 Access Token 請求
+  const client = ensureTokenClient(async (tokenResp) => {
+    if (tokenResp.error) {
+      alert("授權失敗：" + (tokenResp.error_description || tokenResp.error));
+      if (writeBtn) {
+        writeBtn.disabled = false;
+        writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
+      }
+      return;
+    }
+
+    if (tokenResp.access_token) {
+      if (writeBtn) writeBtn.innerText = "⏳ 正在寫入 Google 雲端試算表...";
+      await executeSheetWrite(tokenResp.access_token, targetSheetId, targetSheetName);
+    }
+
+    if (writeBtn) {
+      writeBtn.disabled = false;
+      writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
+    }
+  });
+
+  if (client) {
+    client.requestAccessToken();
+  } else {
+    if (writeBtn) {
+      writeBtn.disabled = false;
+      writeBtn.innerText = "🚀 確認並自動寫入 Google 試算表";
+    }
   }
 }
 
-async function executeSheetWrite(accessToken) {
-  const currentSheet = userAccessibleSheets[currentSheetIdx];
-  const targetSheetId = currentSheet.id;
-  const range = `工作表1!A1:E${parsedExcelRows.length}`;
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
-
+/** 
+ * 核心修改 3：動態偵測第一張工作表名稱，清除舊資料並執行精準寫入
+ */
+async function executeSheetWrite(accessToken, targetSheetId, targetSheetName) {
   try {
-    const res = await fetch(url, {
+    // 1. 動態查詢該試算表的第一張工作表實際名稱 (自動相容 "工作表1" 或 "Sheet1")
+    let sheetTitle = "工作表1";
+    try {
+      const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}?fields=sheets.properties.title`, {
+        headers: { "Authorization": `Bearer ${accessToken}` }
+      });
+      if (metaRes.ok) {
+        const metaJson = await metaRes.json();
+        if (metaJson.sheets && metaJson.sheets.length > 0) {
+          sheetTitle = metaJson.sheets[0].properties.title;
+        }
+      }
+    } catch (e) {
+      console.warn("查詢工作表名稱時發生非致命錯誤，使用預設值：", e);
+    }
+
+    // 整理 A1:E 格式資料
+    const cleanValues = parsedExcelRows.map(r => [
+      r[0] !== undefined ? String(r[0]).trim() : "",
+      r[1] !== undefined ? String(r[1]).trim() : "",
+      r[2] !== undefined ? String(r[2]).trim() : "",
+      r[3] !== undefined ? String(r[3]).trim() : "",
+      r[4] !== undefined ? String(r[4]).trim() : ""
+    ]);
+
+    // 2. 先清空 A1:E60 範圍，確保不會殘留舊賽事球員
+    const clearUrl = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(sheetTitle + '!A1:E60')}:clear`;
+    await fetch(clearUrl, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      }
+    }).catch(e => console.warn("清空舊資料範圍提示：", e));
+
+    // 3. 執行寫入 (USER_ENTERED 確保數值與文字正確保存)
+    const writeRange = `${sheetTitle}!A1:E${cleanValues.length}`;
+    const writeUrl = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(writeRange)}?valueInputOption=USER_ENTERED`;
+
+    const writeRes = await fetch(writeUrl, {
       method: "PUT",
       headers: {
         "Authorization": `Bearer ${accessToken}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        range: range,
+        range: writeRange,
         majorDimension: "ROWS",
-        values: parsedExcelRows.map(r => [r[0], r[1]||"", r[2]||"", r[3]||"", r[4]||""])
+        values: cleanValues
       })
     });
 
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson.error ? errJson.error.message : "HTTP " + res.status);
+    if (!writeRes.ok) {
+      const errJson = await writeRes.json().catch(() => ({}));
+      const msg = (errJson.error && errJson.error.message) ? errJson.error.message : `HTTP ${writeRes.status}`;
+      throw new Error(msg);
     }
 
-    alert(`🎉 成功自動寫入 Google 試算表 [${currentSheet.name}]！\n系統即將重新同步最新名單。`);
-    closeImportModal();
-    fetchGoogleSheetRoster(false);
-  } catch (err) {
-    console.warn("Google Sheets API 雲端寫入未通過，切換為直接套用模式：", err);
+    // 4. 同步更新記憶體與主畫面
     applyParsedExcelToMemory();
-    alert(`⚠️ 雲端試算表直接寫入未完成 (${err.message})。\n系統已「直接套用」此名單至目前比賽畫面中！`);
+    alert(`🎉 成功寫入雲端 Google 試算表【${targetSheetName}】！\n系統已同步更新畫面名單。`);
+    closeImportModal();
+    // 重新從試算表抓取確認
+    fetchGoogleSheetRoster(false);
+
+  } catch (err) {
+    console.error("寫入 Google 試算表失敗：", err);
+    // 發生錯誤時先套用至本機記憶體，保障賽務進行
+    applyParsedExcelToMemory();
+    alert(`⚠️ 雲端試算表寫入未完成：\n【原因】：${err.message}\n\n💡 系統已先將名單直接套用至目前主畫面供您記錄比賽！\n（若顯示 Google Sheets API 未啟用，請管理者至 Google Cloud Console 啟用該 API 服務）`);
     closeImportModal();
   }
 }
@@ -1336,6 +1426,9 @@ window.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
+  // 核心修改 4：無論是否已登入，均初始化 Google 驗證服務
+  initGoogleAuth();
+
   const cachedUserStr = sessionStorage.getItem("LL_USER");
   if (cachedUserStr) {
     try {
@@ -1345,7 +1438,6 @@ window.addEventListener("DOMContentLoaded", () => {
           startAppWithUser(cachedUser);
         } else {
           sessionStorage.removeItem("LL_USER");
-          initGoogleAuth();
         }
       });
       return;
@@ -1353,8 +1445,6 @@ window.addEventListener("DOMContentLoaded", () => {
       sessionStorage.removeItem("LL_USER");
     }
   }
-
-  initGoogleAuth();
 });
 
 function applyStudentLock(params) {
