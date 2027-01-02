@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>樂樂棒球比賽記錄系統</title>
+<!-- 引入 Google Identity Services (Google 官方登入) -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<!-- 引入 QRCode.js 函式庫 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- 引入 SheetJS (解析檔案) 與 ExcelJS (產生含下拉選單與公式之進階 Excel) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+  :root {
+    --border-color: #222;
+    --highlight: #e0f2fe;
+    --selected-bg: #bae6fd;
+    --primary: #2563eb;
+    --accent: #059669;
+    --gray: #475569;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; touch-action: manipulation; }
+  body { margin: 0; padding: 10px; background: #f8fafc; color: #111; user-select: none; }
+  
+  /* 登入主畫面：白底、置頂居中 */
+  #loginScreen {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: #ffffff;
+    z-index: 2000;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 45px 16px 20px 16px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 6px 25px rgba(0, 0, 0, 0.08);
+    padding: 32px 24px;
+    text-align: center;
+  }
+  .login-logo { font-size: 46px; margin-bottom: 8px; }
+  .login-title { font-size: 20px; font-weight: 900; color: #1e3a8a; margin: 0 0 6px 0; }
+  .login-subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  .login-btn-container { display: flex; justify-content: center; margin-bottom: 8px; min-height: 44px; }
+  .login-alert {
+    display: none;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    text-align: left;
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+
+  .app-container { max-width: 1250px; margin: 0 auto; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); display: none; }
+
+  /* 單列工具列佈局 */
+  .toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border-color);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+  select, button, textarea {
+    font-size: 13px;
+    padding: 5px 8px;
+    border: 1px solid #777;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  select:disabled, button:disabled {
+    background: #e2e8f0 !important;
+    color: #94a3b8 !important;
+    border-color: #cbd5e1 !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+    opacity: 0.7;
+  }
+  button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: bold; }
+  button:hover:not(:disabled) { opacity: 0.9; }
+  button.btn-accent { background: var(--accent); }
+  button.btn-gray { background: var(--gray); }
+  button.btn-swap { background: #8b5cf6; }
+  button.btn-qr { background: #0284c7; }
+  button.btn-import { background: #d97706; }
+
+  /* 狀態燈號與身份標籤 */
+  .sync-status {
+    font-size: 11px;
+    padding: 3px 6px;
+    border-radius: 10px;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .sync-online { background: #dcfce7; color: #15803d; }
+  .sync-local { background: #f1f5f9; color: #64748b; }
+  .sync-loading { background: #fef08a; color: #854d0e; }
+  
+  .user-badge {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: bold;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .student-lock-badge {
+    display: none;
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #f87171;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: bold;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* 記錄主畫面 */
+  .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
+  .left-sidebar { display: flex; flex-direction: column; justify-content: space-between; background: #fff; padding-bottom: 6px; }
+
+  /* 左側名單 */
+  .lineup-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 13px; }
+  .lineup-table th, .lineup-table td { border: 1px solid var(--border-color); padding: 5px 2px; }
+  .lineup-table th { background: #f1f5f9; font-weight: bold; }
+  
+  .lineup-row { cursor: pointer; }
+  .lineup-row:hover { background: var(--highlight); }
+  .lineup-row.active { background: var(--selected-bg); font-weight: bold; }
+
+  .player-select, .pos-select {
+    width: 96%;
+    font-size: 14px;
+    padding: 4px 2px;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .order-tag {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    border: 1px dashed #475569;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .order-tag:hover { background: #cbd5e1; }
+
+  /* 守備對照表 */
+  .pos-legend-box { margin: 8px 6px 4px 6px; padding: 8px 6px; border: 1px solid var(--border-color); border-radius: 5px; background: #f8fafc; }
+  .pos-legend-title { font-weight: bold; text-align: center; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1px dashed #cbd5e1; color: #1e3a8a; font-size: 12px; }
+  .pos-legend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
+  .pos-legend-item { background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 4px 2px; font-size: 11px; display: flex; align-items: center; justify-content: center; gap: 3px; color: #334155; }
+  .pos-legend-item b { color: #2563eb; }
+
+  /* 右側控制面板 */
+  .action-panel { display: flex; flex-direction: column; border-left: 2px solid var(--border-color); }
+  .top-control-grid { display: grid; grid-template-columns: 85px 1.4fr 1fr 120px; border-bottom: 2px solid var(--border-color); background: #fff; min-height: 95px; }
+  .grid-col { border-right: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+  .grid-col-merged { border-right: none; display: flex; align-items: center; justify-content: center; padding: 4px; background: #fff; }
+  .grid-header { width: 100%; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: bold; border-bottom: 1px solid var(--border-color); background: #f8fafc; font-size: 14px; }
+  .grid-content { flex: 1; display: flex; align-items: center; justify-content: center; padding: 5px; width: 100%; }
+
+  /* 打擊表現 */
+  .batting-result-trigger { width: 100%; height: 100%; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border-radius: 6px; transition: transform 0.1s; text-align: center; padding: 3px 6px; }
+  .batting-result-trigger:hover { transform: scale(1.02); }
+  .batting-placeholder { border: 2px dashed #94a3b8; background: #f8fafc; width: 100%; height: 100%; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #475569; padding: 4px; }
+  .batting-badge-card { width: 100%; height: 100%; border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; justify-content: center; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-width: 1.5px; border-style: solid; }
+  .badge-top-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .badge-code { font-size: 16px; font-weight: 900; }
+  .badge-name { font-size: 13px; font-weight: bold; }
+  .badge-desc { font-size: 11px; margin-top: 2px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge-clear-btn { position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0,0,0,0.15); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; }
+  .badge-clear-btn:hover { background: var(--danger); }
+  .color-hit { background: #dcfce7; border-color: #4ade80; color: #14532d; }
+  .color-hit .badge-code { color: #15803d; }
+  .color-out { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
+  .color-out .badge-code { color: #b91c1c; }
+
+  /* 選擇彈窗 */
+  .batting-modal-content { background: #fff; width: 100%; max-width: 580px; border-radius: 10px; padding: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+  .batting-group-title { font-size: 13px; font-weight: bold; margin: 10px 0 6px 0; padding-left: 6px; border-left: 4px solid #64748b; color: #334155; }
+  .batting-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 6px; }
+  .batting-choice-item { display: flex; align-items: center; padding: 9px 10px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; transition: all 0.15s; }
+  .batting-choice-item:hover { transform: translateY(-2px); box-shadow: 0 3px 8px rgba(0,0,0,0.12); }
+  .choice-badge { width: 42px; height: 34px; border-radius: 4px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; margin-right: 8px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .choice-text { flex: 1; overflow: hidden; }
+  .choice-name { font-weight: bold; font-size: 13px; }
+  .choice-desc { font-size: 11px; opacity: 0.85; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 得分調整步進器 */
+  .score-stepper { display: flex; align-items: center; gap: 6px; }
+  .step-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-color);
+    background: #ffffff;
+    color: #111111 !important;
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .step-btn:hover {
+    background: #f1f5f9;
+    color: #000000 !important;
+  }
+  .score-val { font-size: 18px; font-weight: bold; min-width: 20px; text-align: center; }
+  .diamond-btn { cursor: pointer; transition: fill 0.15s ease; }
+
+  /* 球場落點 */
+  .field-container { position: relative; flex: 1; min-height: 450px; display: flex; align-items: center; justify-content: center; padding: 8px; background: #fff; overflow: hidden; }
+  .field-container svg { width: 100%; max-width: 460px; height: auto; cursor: crosshair; }
+  .hit-marker-group.cur-marker { cursor: pointer !important; }
+  .field-bottom-nav { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 20; }
+  .field-nav-btn { pointer-events: auto; font-size: 15px; padding: 9px 18px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.18); display: flex; align-items: center; gap: 6px; }
+
+  /* 球種與底層功能列樣式 */
+  .ball-type-modal { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ffffff; border: 2px solid #111; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); padding: 15px; z-index: 50; text-align: center; }
+  .ball-type-btns { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-ball { padding: 8px 16px; font-size: 15px; border-radius: 4px; }
+  .btn-ground { background: #0284c7; }
+  .btn-fly { background: #d97706; }
+
+  /* 底部名單管理專用功能列 */
+  .bottom-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border-top: 2px solid var(--border-color);
+  }
+  .bottom-action-btn {
+    font-size: 13px;
+    padding: 7px 16px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  /* 彈出視窗底幕 */
+  .modal-backdrop { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; padding: 10px; }
+  .roster-modal { background: #fff; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; border-radius: 8px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+  .roster-team-block { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin-bottom: 12px; background: #f8fafc; }
+  .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
+
+  /* 匯入 Excel 專用彈跳視窗樣式 */
+  .import-modal-content {
+    background: #fff;
+    width: 100%;
+    max-width: 720px;
+    max-height: 88vh;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .import-drop-zone {
+    border: 2px dashed #94a3b8;
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    margin: 12px 0;
+    transition: all 0.2s;
+  }
+  .import-drop-zone:hover {
+    border-color: var(--primary);
+    background: #eff6ff;
+  }
+  .import-preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+    text-align: center;
+  }
+  .import-preview-table th, .import-preview-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px;
+  }
+  .import-preview-table th { background: #f1f5f9; }
+
+  /* QR-Code 彈跳視窗 */
+  .qr-modal-content { background: #fff; width: 100%; max-width: 440px; border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); text-align: center; display: flex; flex-direction: column; align-items: center; transition: all 0.3s ease; }
+  .qr-modal-content.zoomed { max-width: 580px; }
+  .qr-canvas-box { margin: 15px 0 10px 0; padding: 14px; background: #ffffff; border: 3px dashed #cbd5e1; border-radius: 12px; cursor: pointer; transition: transform 0.2s; display: flex; justify-content: center; align-items: center; }
+  .qr-canvas-box:hover { border-color: var(--primary); transform: scale(1.02); }
+  .qr-hint-tip { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 4px 10px; border-radius: 20px; display: inline-block; margin-bottom: 10px; }
+
+  /* 全場大表 */
+  #summaryView { display: none; }
+  .summary-table { width: 100%; border-collapse: collapse; text-align: center; font-size: 12px; }
+  .summary-table th, .summary-table td { border: 1px solid #111; padding: 4px 2px; }
+  .summary-fields-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 15px; }
+  .mini-field-card { border: 1px solid #444; padding: 3px; text-align: center; background: #fff; }
+  .sub-name-tag { font-size: 11px; font-weight: bold; color: #1e3a8a; margin-bottom: 2px; }
+
+  @media (max-width: 900px) {
+    .record-view { grid-template-columns: 280px 1fr; }
+    .top-control-grid { grid-template-columns: 75px 1.3fr 1fr 100px; }
+    .roster-grid-3 { grid-template-columns: 1fr; }
+    .batting-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .record-view { grid-template-columns: 1fr; }
+    .action-panel { border-left: none; border-top: 2px solid var(--border-color); }
+    .summary-fields-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media print {
+    .toolbar, #recordView, .modal-backdrop, #loginScreen { display: none !important; }
+    #summaryView { display: block !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 1. 登入主畫面 -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">⚾</div>
+    <h2 class="login-title">樂樂棒球比賽記錄系統</h2>
+    <div class="login-subtitle">請使用學校 Google 帳號登入系統</div>
+
+    <div class="login-btn-container" id="gSignInBtnContainer">
+      <div id="gSignInBtn"></div>
+    </div>
+
+    <div id="loginAlertBox" class="login-alert"></div>
+  </div>
+</div>
+
+<!-- 2. 系統主畫面 -->
+<div class="app-container" id="appContainer">
+  <!-- 單列工具列 -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label>局數：</label>
+      <select id="inningSelect" onchange="changeInning(this.value)"></select>
+    </div>
+
+    <div class="toolbar-group">
+      <label>名冊：</label>
+      <select id="battleSheetSelect" onchange="changeBattleSheet(this.value)"></select>
+      <button class="btn-gray" id="btnSyncRoster" onclick="fetchGoogleSheetRoster(true)">🔄 同步對戰表</button>
+      <span id="syncStatusBadge" class="sync-status sync-local">⚪ 未同步</span>
+    </div>
+
+    <div id="userBadge" class="user-badge" style="display: none;"></div>
+    <div id="studentLockBadge" class="student-lock-badge">🔒 學生記錄模式</div>
+
+    <div class="toolbar-group">
+      <button class="btn-swap" id="btnSwapOrder" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
+      <button class="btn-qr" id="btnGenQR" onclick="openQRCodeModal()">📱 產生記錄QR碼</button>
+      <button onclick="toggleView('record')">記錄主畫面</button>
+      <button class="btn-accent" onclick="toggleView('summary')">生成記錄表 📄</button>
+      <button class="btn-gray" id="btnLogoutBtn" style="background:#dc2626;" onclick="logout()">登出</button>
+    </div>
+  </div>
+
+  <!-- 記錄主畫面 -->
+  <div id="recordView" class="record-view">
+    <div class="left-sidebar">
+      <div>
+        <table class="lineup-table">
+          <thead>
+            <tr>
+              <th style="width: 75px;">守位</th>
+              <th id="teamNameHeader">隊伍資訊</th>
+              <th style="width: 48px;">打序</th>
+            </tr>
+          </thead>
+          <tbody id="lineupTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="pos-legend-box">
+        <div class="pos-legend-title">守備位置英中對照表</div>
+        <div class="pos-legend-grid">
+          <div class="pos-legend-item"><b>P</b> 投手(1)</div>
+          <div class="pos-legend-item"><b>C</b> 捕手(2)</div>
+          <div class="pos-legend-item"><b>SS</b> 游擊(6)</div>
+          <div class="pos-legend-item"><b>1B</b> 一壘(3)</div>
+          <div class="pos-legend-item"><b>2B</b> 二壘(4)</div>
+          <div class="pos-legend-item"><b>3B</b> 三壘(5)</div>
+          <div class="pos-legend-item"><b>LF</b> 左外(7)</div>
+          <div class="pos-legend-item"><b>CF</b> 中外(8)</div>
+          <div class="pos-legend-item"><b>RF</b> 右外(9)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側操作面板 -->
+    <div class="action-panel">
+      <div class="top-control-grid">
+        <div class="grid-col">
+          <div class="grid-header" id="curInningTitle">1 局 ▲</div>
+          <div class="grid-content" style="flex-direction: column;">
+            <div style="font-size: 11px; color: #555;">打席</div>
+            <div style="font-size: 20px; font-weight: bold;" id="curPANumber">1</div>
+          </div>
+        </div>
+
+        <div class="grid-col">
+          <div class="grid-header">打擊表現</div>
+          <div class="grid-content">
+            <div class="batting-result-trigger" id="battingTriggerZone" onclick="openBattingResultModal()"></div>
+          </div>
+        </div>
+
+        <!-- 得分欄位 -->
+        <div class="grid-col">
+          <div class="grid-header">得分</div>
+          <div class="grid-content">
+            <div class="score-stepper">
+              <button class="step-btn" onclick="modifyScore(1)">＋</button>
+              <span class="score-val" id="scoreValue">0</span>
+              <button class="step-btn" onclick="modifyScore(-1)">－</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-col-merged">
+          <svg width="120" height="85" viewBox="0 0 160 100">
+            <polygon id="base2" class="diamond-btn" points="80,10 98,28 80,46 62,28" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(2)"/>
+            <polygon id="base3" class="diamond-btn" points="36,46 54,64 36,82 18,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(3)"/>
+            <polygon id="base1" class="diamond-btn" points="124,46 142,64 124,82 106,64" fill="#fff" stroke="#000" stroke-width="3" onclick="toggleBase(1)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="field-container">
+        <svg id="fieldSvg" viewBox="0 0 500 450" onclick="handleFieldClick(event)">
+          <path d="M 250 380 L 30 160 A 311 311 0 0 1 470 160 Z" fill="#fafafa" stroke="#222" stroke-width="4"/>
+          <polygon points="250,380 150,280 250,180 350,280" fill="none" stroke="#222" stroke-width="3"/>
+          <polygon points="250,385 242,377 242,370 258,370 258,377" fill="#333"/>
+          <g id="hitMarkersGroup"></g>
+        </svg>
+
+        <div class="field-bottom-nav">
+          <button class="field-nav-btn" onclick="navigatePA(-1)">❮ 上一打席</button>
+          <button class="field-nav-btn btn-accent" onclick="navigatePA(1)">下一打席 ❯</button>
+        </div>
+
+        <div id="ballTypeModal" class="ball-type-modal">
+          <div style="font-weight: bold; font-size: 14px;">請選擇擊球形式</div>
+          <div class="ball-type-btns">
+            <button class="btn-ball btn-ground" onclick="confirmBallType('滾')">滾地球 (滾)</button>
+            <button class="btn-ball btn-fly" onclick="confirmBallType('飛')">飛球 (飛)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部名單管理專用功能列 -->
+      <div class="bottom-action-bar">
+        <button class="btn-import bottom-action-btn" id="btnImportExcel" onclick="openImportModal()">📥 匯入對戰表</button>
+        <button class="btn-gray bottom-action-btn" id="btnOpenRoster" onclick="openRosterModal()">📋 名單查看</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全場大表 -->
+  <div id="summaryView">
+    <div style="text-align: right; margin-bottom: 10px;">
+      <button onclick="window.print()" class="btn-accent">🖨️ 列印 / 匯出 PDF</button>
+    </div>
+    <div id="summaryTableContainer" style="overflow-x:auto;"></div>
+    <div style="margin-top:20px; font-weight:bold; border-bottom:2px solid #000; padding-bottom:4px;">各半局擊球落點分佈一覽表</div>
+    <div class="summary-fields-grid" id="summaryMiniFields"></div>
+  </div>
+</div>
+
+<!-- 3. Excel 匯入與範本下載視窗 -->
+<div id="importModal" class="modal-backdrop">
+  <div class="import-modal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
+      <h3 style="margin: 0; font-size: 17px; color: #1e3a8a;">📥 匯入對戰表</h3>
+      <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeImportModal()">✕</button>
+    </div>
+
+    <div style="margin: 12px 0; font-size: 13px; color: #475569; line-height: 1.5;">
+      您可下載標準範本進行編輯，填寫完成後上傳，系統將自動解析隊伍名稱與守位，並同步寫入當前所選的 Google 試算表中！<br>
+      <span style="color:#0284c7; font-weight:bold;">※ 範本內含守位下拉選單與防呆重複檢核公式，可直接於 Excel 中防呆編輯。</span>
+    </div>
+
+    <div style="text-align: right; margin-bottom: 8px;">
+      <button class="btn-accent" onclick="downloadExcelTemplate()">📄 下載對戰表標準範本 (.xlsx)</button>
+    </div>
+
+    <div class="import-drop-zone" onclick="document.getElementById('excelFileInput').click()">
+      <div style="font-size: 32px; margin-bottom: 4px;">📊</div>
+      <div style="font-weight: bold; color: #1e3a8a;">點擊選擇 Excel 檔或拖曳檔案至此</div>
+      <div style="font-size: 11px; color: #64748b; margin-top: 4px;">支援 .xlsx、.xls、.csv 格式</div>
+      <input type="file" id="excelFileInput" style="display: none;" accept=".xlsx, .xls, .csv" onchange="handleExcelFileSelect(event)">
+    </div>
+
+    <div id="importPreviewContainer" style="display: none; margin-top: 10px;">
+      <div style="font-weight: bold; font-size: 13px; color: #15803d;" id="importPreviewTitle">✅ 檔案解析成功，請確認名單：</div>
+      <div style="max-height: 260px; overflow-y: auto; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 4px;">
+        <table class="import-preview-table" id="importPreviewTable"></table>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+        <button class="btn-gray" onclick="closeImportModal()">取消</button>
+        <button class="btn-accent" style="background:#059669;" onclick="requestWriteToGoogleSheets()">🚀 確認並自動寫入 Google 試算表</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 產生學生記錄 QR-Code 彈跳視窗 -->
+<div id="qrModal" class="modal-backdrop">
+  <div class="qr-modal-content" id="qrModalContent">
+    <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+      <h3 style="margin: 0; font-size: 17px; color: #1e3a8a;">📱 學生平板記錄專用 QR-Code</h3>
+      <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeQRCodeModal()">✕</button>
+    </div>
+
+    <div style="margin-top: 10px; font-size: 13px; color: #334155; line-height: 1.5;">
+      請學生使用平板掃描此碼開啟記錄系統。<br>
+      <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定。</span>
+    </div>
+
+    <div class="qr-canvas-box" id="qrContainer" onclick="toggleQrZoom()" title="點擊放大 / 縮小 QR-Code">
+      <div id="qrcodeCanvas"></div>
+    </div>
+    <span class="qr-hint-tip">🔍 點擊上方 QR-Code 可切換特大圖</span>
+
+    <div id="qrConfigSummary" style="font-size: 12px; color: #1e40af; background: #eff6ff; padding: 6px 12px; border-radius: 6px; width: 100%; margin-bottom: 10px;"></div>
+
+    <div style="width: 100%; display: flex; justify-content: flex-end; gap: 8px;">
+      <button class="btn-gray" onclick="closeQRCodeModal()">關閉視窗</button>
+    </div>
+  </div>
+</div>
+
+<!-- 打擊表現選擇視窗 -->
+<div id="battingModal" class="modal-backdrop">
+  <div class="batting-modal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
+      <h3 style="margin: 0; font-size: 16px; color: #1e3a8a;" id="battingModalTitle">⚾ 選擇打擊表現</h3>
+      <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeBattingResultModal()">✕</button>
+    </div>
+
+    <div class="batting-group-title">安打類 (安全上壘)</div>
+    <div class="batting-grid" id="gridHit"></div>
+
+    <div class="batting-group-title">出局類 (含甩棒出局)</div>
+    <div class="batting-grid" id="gridOut"></div>
+
+    <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 10px;">
+      <button class="btn-gray" style="background:#ef4444;" onclick="selectBattingResult('')">清除打擊記錄</button>
+      <button class="btn-gray" onclick="closeBattingResultModal()">關閉視窗</button>
+    </div>
+  </div>
+</div>
+
+<!-- 名單設定視窗 -->
+<div id="rosterModal" class="modal-backdrop">
+  <div class="roster-modal">
+    <h3 style="margin: 0 0 10px 0;">📋 當前對戰選手名單</h3>
+    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">格式為「姓名 守位」(如：選手A01 1B)；試算表同步後將自動填入對應守位：</p>
+    
+    <div class="roster-team-block">
+      <div style="font-weight:bold; color: #1e3a8a;" id="rosterModalTeamATitle">【A隊】名單設定</div>
+      <div class="roster-grid-3">
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">A組名單 (1~9號)</label>
+          <textarea id="awayRosterAInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">B組名單 (10~18號)</label>
+          <textarea id="awayRosterBInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">候補名單 (19號以後)</label>
+          <textarea id="awayRosterSubInput"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="roster-team-block">
+      <div style="font-weight:bold; color: #047857;" id="rosterModalTeamBTitle">【B隊】名單設定</div>
+      <div class="roster-grid-3">
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">A組名單 (1~9號)</label>
+          <textarea id="homeRosterAInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">B組名單 (10~18號)</label>
+          <textarea id="homeRosterBInput"></textarea>
+        </div>
+        <div>
+          <label style="font-size: 12px; font-weight:bold;">候補名單 (19號以後)</label>
+          <textarea id="homeRosterSubInput"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
+      <button class="btn-gray" onclick="closeRosterModal()">取消</button>
+      <button class="btn-accent" onclick="saveRosterModal()">確認儲存名單</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/** 固定寫入之 Google OAuth Client ID */
+const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
+
+/** 帳號管理試算表 ID */
+const ACCOUNT_SHEET_ID = "1nHC96r8SI31eZgP9ZHC6DSb0FWbjagCitgBnXNHuZ00";
+
+const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+
+const BATTING_RECORDS_DATA = [
+  { code: "1B", name: "一壘安打",   category: "hit", desc: "擊球後上一壘" },
+  { code: "2B", name: "二壘安打",   category: "hit", desc: "擊球後上二壘" },
+  { code: "3B", name: "三壘安打",   category: "hit", desc: "擊球後上三壘" },
+  { code: "HR", name: "全壘打",     category: "hit", desc: "擊出全壘打" },
+  { code: "K",  name: "三振",       category: "out", desc: "打者遭三振出局" },
+  { code: "FO", name: "飛球出局",   category: "out", desc: "擊出飛球遭接殺" },
+  { code: "GO", name: "滾地球出局", category: "out", desc: "滾地球遭封殺或判出局" },
+  { code: "TB", name: "甩棒出局",   category: "out", desc: "打者擊球後甩出球棒判出局" }
+];
+
+let userAccessibleSheets = [
+  { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" }
+];
+
+let currentSheetIdx = 0;
+let isStudentLocked = false;
+let currentUser = null;
+let parsedExcelRows = null;
+let tokenClient = null;
+
+function createDefaultVirtualPools() {
+  const defaultPosA1 = ["1B", "LF", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+  const defaultPosA2 = ["3B", "SS", "CF", "2B", "P", "1B", "LF", "RF", "C"];
+  const defaultPosB1 = ["3B", "SS", "CF", "2B", "P", "LF", "1B", "RF", "C"];
+  const defaultPosB2 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+
+  return {
+    A: {
+      name: "A隊",
+      A: Array.from({length: 9}, (_, i) => ({ name: `選手A0${i+1}`, pos: defaultPosA1[i] })),
+      B: Array.from({length: 9}, (_, i) => ({ name: `選手A${i+10}`, pos: defaultPosA2[i] })),
+      Sub: Array.from({length: 11}, (_, i) => `選手A候補${i+1}`)
+    },
+    B: {
+      name: "B隊",
+      A: Array.from({length: 9}, (_, i) => ({ name: `選手B0${i+1}`, pos: defaultPosB1[i] })),
+      B: Array.from({length: 9}, (_, i) => ({ name: `選手B${i+10}`, pos: defaultPosB2[i] })),
+      Sub: Array.from({length: 11}, (_, i) => `選手B候補${i+1}`)
+    }
+  };
+}
+
+let teamPools = createDefaultVirtualPools();
+let matchOrder = { away: "A", home: "B" };
+let currentInning = 0;
+let currentPAIndex = 0;
+let tempClickPos = null;
+
+let inningLineups = Array.from({ length: 8 }, () =>
+  Array.from({ length: 9 }, () => ({ pos: "", name: "" }))
+);
+
+let records = Array.from({ length: 8 }, () =>
+  Array.from({ length: 9 }, () => ({
+    b1: false, b2: false, b3: false,
+    battingResult: "",
+    score: 0,
+    hitX: null, hitY: null,
+    hitType: "",
+    note: ""
+  }))
+);
+
+/* ================= 權限與 Google 登入邏輯 ================= */
+function decodeJwt(token) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    return JSON.parse(jsonPayload);
+  } catch (e) {
+    return null;
+  }
+}
+
+function initGoogleAuth() {
+  if (typeof google === "undefined" || !google.accounts || !google.accounts.id) {
+    setTimeout(initGoogleAuth, 300);
+    return;
+  }
+
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: handleGoogleSignInResponse
+  });
+
+  google.accounts.id.renderButton(
+    document.getElementById("gSignInBtn"),
+    { theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 260 }
+  );
+
+  if (google.accounts.oauth2) {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "https://www.googleapis.com/auth/spreadsheets",
+      callback: (tokenResp) => {
+        if (tokenResp.error) {
+          alert("授權失敗：" + tokenResp.error);
+          return;
+        }
+        executeSheetWrite(tokenResp.access_token);
+      }
+    });
+  }
+}
+
+async function handleGoogleSignInResponse(response) {
+  const alertBox = document.getElementById("loginAlertBox");
+  alertBox.style.display = "none";
+
+  const payload = decodeJwt(response.credential);
+  if (!payload || !payload.email) {
+    showLoginAlert("無法讀取 Google 帳號資訊，請重新登入。");
+    return;
+  }
+
+  const userEmail = payload.email.toLowerCase().trim();
+  const userName = payload.name || "使用者";
+
+  alertBox.style.display = "block";
+  alertBox.style.color = "#1e40af";
+  alertBox.style.background = "#eff6ff";
+  alertBox.style.borderColor = "#bfdbfe";
+  alertBox.innerText = `🔄 正在核對帳號權限中：${userEmail}...`;
+
+  const authResult = await verifyUserFromAccountSheet(userEmail);
+
+  if (!authResult.success) {
+    showLoginAlert(`⚠️ 登入失敗：${authResult.message}<br><br><b>您的登入帳號：</b>${userEmail}<br>請聯繫管理者進行登記審核。`);
+    return;
+  }
+
+  currentUser = {
+    email: userEmail,
+    name: authResult.userData.name || userName,
+    role: authResult.userData.role,
+    sheetId: authResult.userData.sheetId,
+    sheetName: authResult.userData.sheetName
+  };
+  sessionStorage.setItem("LL_USER", JSON.stringify(currentUser));
+  startAppWithUser(currentUser);
+}
+
+function showLoginAlert(htmlMsg) {
+  const alertBox = document.getElementById("loginAlertBox");
+  alertBox.style.display = "block";
+  alertBox.style.color = "#991b1b";
+  alertBox.style.background = "#fef2f2";
+  alertBox.style.borderColor = "#fecaca";
+  alertBox.innerHTML = htmlMsg;
+}
+
+async function verifyUserFromAccountSheet(email) {
+  const csvUrl = `https://docs.google.com/spreadsheets/d/${ACCOUNT_SHEET_ID}/export?format=csv`;
+  const gvizUrl = `https://docs.google.com/spreadsheets/d/${ACCOUNT_SHEET_ID}/gviz/tq?tqx=out:csv`;
+
+  let text = "";
+  try {
+    let res = await fetch(csvUrl);
+    if (!res.ok) res = await fetch(gvizUrl);
+    if (!res.ok) throw new Error("HTTP error " + res.status);
+    text = await res.text();
+  } catch (e) {
+    try {
+      let res = await fetch(gvizUrl);
+      if (!res.ok) throw new Error("gviz HTTP " + res.status);
+      text = await res.text();
+    } catch (e2) {
+      return { success: false, message: "無法連線至帳號管理試算表，請確認試算表開啟共用權限。" };
+    }
+  }
+
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length <= 1) return { success: false, message: "帳號管理表無資料！" };
+
+  let matchedUser = null;
+  const allSheetsMap = new Map();
+
+  for (let i = 1; i < lines.length; i++) {
+    const parts = parseCSVLine(lines[i]);
+    if (parts.length < 5) continue;
+    const rowEmail = (parts[1] || "").toLowerCase().trim();
+    const rowName = parts[2] || "";
+    const rowStatus = parts[3] || "";
+    const rowSheetId = parts[4] || "";
+    const rowSheetName = parts[5] || "對戰表";
+    const rowRole = parts[6] || "教師";
+
+    if (rowSheetId) {
+      allSheetsMap.set(rowSheetId, { name: rowSheetName, id: rowSheetId });
+    }
+
+    if (rowEmail === email) {
+      matchedUser = {
+        email: rowEmail,
+        name: rowName,
+        status: rowStatus,
+        sheetId: rowSheetId,
+        sheetName: rowSheetName,
+        role: rowRole
+      };
+    }
+  }
+
+  if (!matchedUser) return { success: false, message: "此帳號尚未註冊於名冊中。" };
+  if (matchedUser.status !== "核准") return { success: false, message: "帳號審核狀態為「未核准」或待審核中。" };
+
+  window.allDiscoveredSheets = Array.from(allSheetsMap.values());
+  return { success: true, userData: matchedUser };
+}
+
+function startAppWithUser(user) {
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("appContainer").style.display = "block";
+
+  if (user.role === "管理者" && window.allDiscoveredSheets && window.allDiscoveredSheets.length > 0) {
+    userAccessibleSheets = window.allDiscoveredSheets;
+  } else {
+    userAccessibleSheets = [{ name: user.sheetName || "指定對戰表", id: user.sheetId }];
+  }
+
+  const sheetSelect = document.getElementById("battleSheetSelect");
+  sheetSelect.innerHTML = "";
+  userAccessibleSheets.forEach((s, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx;
+    opt.innerText = s.name;
+    sheetSelect.appendChild(opt);
+  });
+
+  if (user.role !== "管理者") {
+    sheetSelect.disabled = true;
+    sheetSelect.title = "已鎖定為您負責的對戰表";
+  } else {
+    sheetSelect.disabled = false;
+  }
+
+  const badge = document.getElementById("userBadge");
+  badge.style.display = "inline-flex";
+  badge.innerHTML = `👤 ${user.name} (${user.role})`;
+
+  currentSheetIdx = 0;
+  teamPools = createDefaultVirtualPools();
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+  fetchGoogleSheetRoster(false);
+}
+
+function logout() {
+  if (confirm("確定要登出系統嗎？")) {
+    sessionStorage.removeItem("LL_USER");
+    location.reload();
+  }
+}
+
+/* ================= 2. Excel 匯入與進階範本下載 (ExcelJS: 下拉選單 + 防呆檢核) ================= */
+
+/** 
+ * 下載 Excel 標準範本：
+ * 1. 包含守位英中對照 (G欄與H欄)
+ * 2. C欄與E欄加入原生下拉選單 (Data Validation) 參照 =$G$2:$G$10
+ * 3. 包含 1~18 棒與 11 名候補球員
+ * 4. I欄與J欄嵌入防呆公式，若第1組 (1~9棒) 或第2組 (10~18棒) 守位重複會即時警告
+ */
+async function downloadExcelTemplate() {
+  const workbook = new ExcelJS.Workbook();
+  const ws = workbook.addWorksheet("工作表1");
+
+  // 設定各欄寬度
+  ws.columns = [
+    { key: "order", width: 8 },  // A: 打序
+    { key: "teamA", width: 14 }, // B: A隊
+    { key: "posA",  width: 12 }, // C: A隊守位
+    { key: "teamB", width: 14 }, // D: B隊
+    { key: "posB",  width: 12 }, // E: B隊守位
+    { key: "empty", width: 4 },  // F: 空白分隔
+    { key: "posKey", width: 10 },// G: 守位表
+    { key: "posZh",  width: 10 },// H: 中文名
+    { key: "chkA",  width: 18 }, // I: A隊防呆檢核
+    { key: "chkB",  width: 18 }  // J: B隊防呆檢核
+  ];
+
+  // 表頭
+  ws.addRow(["打序", "54", "A隊守位", "52", "B隊守位", "", "守位表", "中文名", "A隊防呆檢核", "B隊防呆檢核"]);
+
+  // G欄與H欄：守備位置英文 & 中文對照表 (G2:H10)
+  const posLegend = [
+    ["P", "投手"],
+    ["C", "捕手"],
+    ["SS", "游擊"],
+    ["1B", "一壘"],
+    ["2B", "二壘"],
+    ["3B", "三壘"],
+    ["RF", "右外"],
+    ["CF", "中外"],
+    ["LF", "左外"]
+  ];
+
+  // 1~9棒 (第1組)
+  const g1 = [
+    [1, "選手A01", "1B", "選手B01", "3B"],
+    [2, "選手A02", "LF", "選手B02", "SS"],
+    [3, "選手A03", "RF", "選手B03", "CF"],
+    [4, "選手A04", "C",  "選手B04", "2B"],
+    [5, "選手A05", "3B", "選手B05", "P"],
+    [6, "選手A06", "SS", "選手B06", "LF"],
+    [7, "選手A07", "CF", "選手B07", "1B"],
+    [8, "選手A08", "2B", "選手B08", "RF"],
+    [9, "選手A09", "P",  "選手B09", "C"]
+  ];
+
+  // 10~18棒 (第2組)
+  const g2 = [
+    [10, "選手A10", "3B", "選手B10", "LF"],
+    [11, "選手A11", "SS", "選手B11", "1B"],
+    [12, "選手A12", "CF", "選手B12", "RF"],
+    [13, "選手A13", "2B", "選手B13", "C"],
+    [14, "選手A14", "P",  "選手B14", "3B"],
+    [15, "選手A15", "LF", "選手B15", "SS"],
+    [16, "選手A16", "1B", "選手B16", "CF"],
+    [17, "選手A17", "RF", "選手B17", "2B"],
+    [18, "選手A18", "C",  "選手B18", "P"]
+  ];
+
+  // 候補11名
+  const subs = Array.from({ length: 11 }, (_, i) => [
+    "候補", `選手A候補${i+1}`, "", `選手B候補${i+1}`, ""
+  ]);
+
+  // 寫入第1組 (行2~10) 包含對照表與防呆公式
+  g1.forEach((row, idx) => {
+    const rowNum = idx + 2;
+    const legend = posLegend[idx] || ["", ""];
+    ws.addRow([
+      row[0], row[1], row[2], row[3], row[4],
+      "", legend[0], legend[1],
+      { formula: `IF(C${rowNum}="","",IF(COUNTIF($C$2:$C$10,C${rowNum})>1,"❌第1組守位重複: "&C${rowNum},"✓ 正常"))` },
+      { formula: `IF(E${rowNum}="","",IF(COUNTIF($E$2:$E$10,E${rowNum})>1,"⚠️第1組守位重複: "&E${rowNum},"✓ 正常"))` }
+    ]);
+  });
+
+  // 寫入第2組 (行11~19) 包含防呆公式
+  g2.forEach((row, idx) => {
+    const rowNum = idx + 11;
+    ws.addRow([
+      row[0], row[1], row[2], row[3], row[4],
+      "", "", "",
+      { formula: `IF(C${rowNum}="","",IF(COUNTIF($C$11:$C$19,C${rowNum})>1,"❌第2組守位重複: "&C${rowNum},"✓ 正常"))` },
+      { formula: `IF(E${rowNum}="","",IF(COUNTIF($E$11:$E$19,E${rowNum})>1,"⚠️第2組守位重複: "&E${rowNum},"✓ 正常"))` }
+    ]);
+  });
+
+  // 寫入候補名冊 (行20~30)
+  subs.forEach((row) => {
+    ws.addRow([row[0], row[1], row[2], row[3], row[4], "", "", "", "", ""]);
+  });
+
+  // 套用下拉選單 (Data Validation: C2:C19 與 E2:E19 參照 $G$2:$G$10)
+  const posValidation = {
+    type: "list",
+    allowBlank: true,
+    formulae: ["$G$2:$G$10"],
+    showErrorMessage: true,
+    errorTitle: "守位選擇錯誤",
+    error: "請從下拉選單中選擇正確的守備位置代碼 (P, C, SS, 1B, 2B, 3B, RF, CF, LF)"
+  };
+
+  for (let r = 2; r <= 19; r++) {
+    ws.getCell(`C${r}`).dataValidation = posValidation;
+    ws.getCell(`E${r}`).dataValidation = posValidation;
+  }
+
+  // 美化表頭與分組背景
+  ws.getRow(1).font = { bold: true };
+  ws.getRow(1).alignment = { horizontal: "center" };
+
+  // 產生並下載 .xlsx
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "樂樂棒球對戰表範本.xlsx";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function openImportModal() {
+  document.getElementById("importModal").style.display = "flex";
+  document.getElementById("importPreviewContainer").style.display = "none";
+  document.getElementById("excelFileInput").value = "";
+  parsedExcelRows = null;
+}
+
+function closeImportModal() {
+  document.getElementById("importModal").style.display = "none";
+}
+
+function handleExcelFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+      
+      if (!rawRows || rawRows.length < 2) {
+        alert("匯入失敗：檔案中沒有足夠的名單資料！");
+        return;
+      }
+
+      parsedExcelRows = rawRows;
+      renderImportPreview(rawRows);
+    } catch (err) {
+      console.error(err);
+      alert("檔案讀取發生錯誤，請確認檔案格式是否正確。");
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/** 檢查上傳資料中是否有第1組或第2組守位重複的防呆檢查 */
+function checkRosterDuplicates(rows) {
+  const warnings = [];
+  const g1A = [], g1B = [];
+  for (let i = 1; i <= 9 && i < rows.length; i++) {
+    const posA = String(rows[i][2] || '').trim().toUpperCase();
+    const posB = String(rows[i][4] || '').trim().toUpperCase();
+    if (posA) g1A.push(posA);
+    if (posB) g1B.push(posB);
+  }
+
+  const g2A = [], g2B = [];
+  for (let i = 10; i <= 18 && i < rows.length; i++) {
+    const posA = String(rows[i][2] || '').trim().toUpperCase();
+    const posB = String(rows[i][4] || '').trim().toUpperCase();
+    if (posA) g2A.push(posA);
+    if (posB) g2B.push(posB);
+  }
+
+  const findDup = (arr) => arr.filter((item, index) => arr.indexOf(item) !== index);
+  const dupG1A = findDup(g1A);
+  const dupG1B = findDup(g1B);
+  const dupG2A = findDup(g2A);
+  const dupG2B = findDup(g2B);
+
+  if (dupG1A.length > 0) warnings.push(`⚠️ A隊 第1組 (1~9棒) 守位重複：${[...new Set(dupG1A)].join(', ')}`);
+  if (dupG1B.length > 0) warnings.push(`⚠️ B隊 第1組 (1~9棒) 守位重複：${[...new Set(dupG1B)].join(', ')}`);
+  if (dupG2A.length > 0) warnings.push(`⚠️ A隊 第2組 (10~18棒) 守位重複：${[...new Set(dupG2A)].join(', ')}`);
+  if (dupG2B.length > 0) warnings.push(`⚠️ B隊 第2組 (10~18棒) 守位重複：${[...new Set(dupG2B)].join(', ')}`);
+
+  return warnings;
+}
+
+function renderImportPreview(rows) {
+  const container = document.getElementById("importPreviewContainer");
+  const table = document.getElementById("importPreviewTable");
+  const title = document.getElementById("importPreviewTitle");
+  container.style.display = "block";
+
+  const teamAName = rows[0][1] || "A隊";
+  const teamBName = rows[0][3] || "B隊";
+
+  // 執行防呆檢核
+  const warnings = checkRosterDuplicates(rows);
+  let warningHtml = "";
+  if (warnings.length > 0) {
+    warningHtml = `<div style="background:#fef2f2; border:1px solid #f87171; color:#991b1b; padding:8px 12px; border-radius:6px; margin:8px 0; font-weight:bold; font-size:12px; text-align:left;">
+      ${warnings.map(w => `<div>${w}</div>`).join('')}
+    </div>`;
+  }
+
+  title.innerHTML = `✅ 成功解析：先攻隊伍【${teamAName}】vs 後攻隊伍【${teamBName}】，共 ${rows.length - 1} 筆球員資料：${warningHtml}`;
+
+  let html = `<thead><tr><th>打序</th><th>組別</th><th>${teamAName}</th><th>A隊守位</th><th>${teamBName}</th><th>B隊守位</th></tr></thead><tbody>`;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const num = parseInt(r[0], 10);
+    let groupTag = '<span style="color:#0284c7; font-weight:bold;">第1組</span>';
+    let rowStyle = '';
+    if (num >= 10 && num <= 18) {
+      groupTag = '<span style="color:#7c3aed; font-weight:bold;">第2組</span>';
+      rowStyle = 'style="background:#f5f3ff;"';
+    } else if (isNaN(num) || num > 18) {
+      groupTag = '<span style="color:#d97706; font-weight:bold;">候補</span>';
+      rowStyle = 'style="background:#fefce8;"';
+    }
+    html += `<tr ${rowStyle}><td><b>${r[0]}</b></td><td>${groupTag}</td><td>${r[1]||''}</td><td><b>${r[2]||''}</b></td><td>${r[3]||''}</td><td><b>${r[4]||''}</b></td></tr>`;
+  }
+  html += `</tbody>`;
+  table.innerHTML = html;
+}
+
+function requestWriteToGoogleSheets() {
+  if (!parsedExcelRows || parsedExcelRows.length === 0) {
+    alert("請先選擇並解析有效的 Excel 檔案！");
+    return;
+  }
+
+  // 若防呆發現重複，先進行確認提示
+  const warnings = checkRosterDuplicates(parsedExcelRows);
+  if (warnings.length > 0) {
+    const confirmProceed = confirm("檢測到名單內有守位重複的情形：\n" + warnings.join("\n") + "\n\n確定仍要寫入試算表嗎？");
+    if (!confirmProceed) return;
+  }
+
+  if (tokenClient) {
+    tokenClient.requestAccessToken();
+  } else {
+    applyParsedExcelToMemory();
+    alert("✅ 已將名單直接套用至目前主畫面！");
+    closeImportModal();
+  }
+}
+
+async function executeSheetWrite(accessToken) {
+  const currentSheet = userAccessibleSheets[currentSheetIdx];
+  const targetSheetId = currentSheet.id;
+  const range = `工作表1!A1:E${parsedExcelRows.length}`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        range: range,
+        majorDimension: "ROWS",
+        values: parsedExcelRows.map(r => [r[0], r[1]||"", r[2]||"", r[3]||"", r[4]||""])
+      })
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error ? errJson.error.message : "HTTP " + res.status);
+    }
+
+    alert(`🎉 成功自動寫入 Google 試算表 [${currentSheet.name}]！\n系統即將重新同步最新名單。`);
+    closeImportModal();
+    fetchGoogleSheetRoster(false);
+  } catch (err) {
+    console.warn("Google Sheets API 雲端寫入未通過，切換為直接套用模式：", err);
+    applyParsedExcelToMemory();
+    alert(`⚠️ 雲端試算表直接寫入未完成 (${err.message})。\n系統已「直接套用」此名單至目前比賽畫面中！`);
+    closeImportModal();
+  }
+}
+
+function applyParsedExcelToMemory() {
+  if (!parsedExcelRows || parsedExcelRows.length < 2) return;
+
+  const teamAName = String(parsedExcelRows[0][1] || "A隊").trim();
+  const teamBName = String(parsedExcelRows[0][3] || "B隊").trim();
+
+  const newPools = {
+    A: { name: teamAName, A: [], B: [], Sub: [] },
+    B: { name: teamBName, A: [], B: [], Sub: [] }
+  };
+
+  for (let i = 1; i < parsedExcelRows.length; i++) {
+    const r = parsedExcelRows[i];
+    const num = parseInt(r[0], 10);
+    const nameA = String(r[1] || "").trim();
+    const posA = String(r[2] || "").trim().toUpperCase();
+    const nameB = String(r[3] || "").trim();
+    const posB = String(r[4] || "").trim().toUpperCase();
+
+    if (!isNaN(num)) {
+      if (num >= 1 && num <= 9) {
+        if (nameA) newPools.A.A.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.A.push({ name: nameB, pos: posB });
+      } else if (num >= 10 && num <= 18) {
+        if (nameA) newPools.A.B.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.B.push({ name: nameB, pos: posB });
+      } else {
+        if (nameA) newPools.A.Sub.push(nameA);
+        if (nameB) newPools.B.Sub.push(nameB);
+      }
+    } else {
+      if (nameA) newPools.A.Sub.push(nameA);
+      if (nameB) newPools.B.Sub.push(nameB);
+    }
+  }
+
+  teamPools = newPools;
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+/* ================= 系統初始化與 URL 參數檢查 ================= */
+window.addEventListener("DOMContentLoaded", () => {
+  buildBattingModalUI();
+
+  const params = new URLSearchParams(window.location.search);
+  const isStudent = (params.get("lock") === "1");
+
+  if (isStudent) {
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("appContainer").style.display = "block";
+    document.getElementById("btnLogoutBtn").style.display = "none";
+    
+    const importBtn = document.getElementById("btnImportExcel");
+    if (importBtn) importBtn.style.display = "none";
+    const rosterBtn = document.getElementById("btnOpenRoster");
+    if (rosterBtn) rosterBtn.style.display = "none";
+    const bottomBar = document.querySelector(".bottom-action-bar");
+    if (bottomBar) bottomBar.style.display = "none";
+
+    applyStudentLock(params);
+    return;
+  }
+
+  const cachedUserStr = sessionStorage.getItem("LL_USER");
+  if (cachedUserStr) {
+    try {
+      const cachedUser = JSON.parse(cachedUserStr);
+      verifyUserFromAccountSheet(cachedUser.email).then(res => {
+        if (res.success) {
+          startAppWithUser(cachedUser);
+        } else {
+          sessionStorage.removeItem("LL_USER");
+          initGoogleAuth();
+        }
+      });
+      return;
+    } catch (e) {
+      sessionStorage.removeItem("LL_USER");
+    }
+  }
+
+  initGoogleAuth();
+});
+
+function applyStudentLock(params) {
+  isStudentLocked = true;
+  document.getElementById("studentLockBadge").style.display = "inline-flex";
+  document.getElementById("btnSwapOrder").disabled = true;
+  document.getElementById("btnGenQR").style.display = "none";
+  document.getElementById("battleSheetSelect").disabled = true;
+
+  const targetSheetId = params.get("sheetId") || "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo";
+  const targetSheetName = params.get("sheetName") || "對戰表";
+
+  userAccessibleSheets = [{ name: targetSheetName, id: targetSheetId }];
+  document.getElementById("battleSheetSelect").innerHTML = `<option value="0">${targetSheetName}</option>`;
+
+  if (params.get("away") && params.get("home")) {
+    matchOrder.away = params.get("away");
+    matchOrder.home = params.get("home");
+  }
+
+  currentSheetIdx = 0;
+  teamPools = createDefaultVirtualPools();
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+  fetchGoogleSheetRoster(false);
+}
+
+/* ================= 核心比賽記錄邏輯 ================= */
+function getInningMeta(inn) {
+  const isTop = (inn % 2 === 0);
+  const teamKey = isTop ? (matchOrder.away || "A") : (matchOrder.home || "B");
+  const teamObj = teamPools[teamKey] || (teamKey === "A" ? { name: "A隊" } : { name: "B隊" });
+  const tName = (teamObj.name && String(teamObj.name).trim()) ? String(teamObj.name).trim() : (teamKey === "A" ? "A隊" : "B隊");
+  const innNum = Math.floor(inn / 2) + 1;
+  const groupKey = (innNum === 1 || innNum === 3) ? "A" : "B";
+  const arrow = isTop ? "▲" : "▼";
+  return {
+    innNum,
+    isTop,
+    arrow,
+    teamKey,
+    teamName: tName,
+    groupKey,
+    name: `${innNum} 局 ${arrow}`,
+    title: `${tName} (${groupKey}組)`
+  };
+}
+
+function toggleTeamOrder() {
+  if (isStudentLocked) return;
+  const temp = matchOrder.away;
+  matchOrder.away = matchOrder.home;
+  matchOrder.home = temp;
+  
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function refreshInningSelectOptions() {
+  const sel = document.getElementById("inningSelect");
+  if (!sel) return;
+
+  const currentVal = (currentInning !== undefined && currentInning !== null) ? currentInning : 0;
+  try {
+    let optionsHtml = "";
+    for (let i = 0; i < 8; i++) {
+      const meta = getInningMeta(i);
+      optionsHtml += `<option value="${i}">${meta.name} (${meta.title})</option>`;
+    }
+    sel.innerHTML = optionsHtml;
+    sel.value = currentVal;
+  } catch (err) {
+    let fallbackHtml = "";
+    for (let i = 0; i < 8; i++) {
+      const inn = Math.floor(i / 2) + 1;
+      const arrow = (i % 2 === 0) ? "▲" : "▼";
+      fallbackHtml += `<option value="${i}">${inn} 局 ${arrow}</option>`;
+    }
+    sel.innerHTML = fallbackHtml;
+    sel.value = currentVal;
+  }
+}
+
+function rebuildLineupsFromPools(forceOverride = false) {
+  for (let inn = 0; inn < 8; inn++) {
+    const meta = getInningMeta(inn);
+    const roster = (teamPools[meta.teamKey] && teamPools[meta.teamKey][meta.groupKey]) ? teamPools[meta.teamKey][meta.groupKey] : [];
+    for (let i = 0; i < 9; i++) {
+      if (forceOverride || !records[inn].some(r => r.score > 0 || r.hitX !== null || r.battingResult)) {
+        const item = roster[i];
+        if (item && typeof item === "object") {
+          inningLineups[inn][i].name = item.name || `選手${i+1}`;
+          inningLineups[inn][i].pos = item.pos || "";
+        } else {
+          inningLineups[inn][i].name = item || `選手${i+1}`;
+          if (!inningLineups[inn][i].pos) inningLineups[inn][i].pos = POSITIONS[i] || "";
+        }
+      }
+    }
+  }
+}
+
+function changeBattleSheet(val) {
+  if (isStudentLocked) return;
+  currentSheetIdx = parseInt(val, 10);
+  teamPools = createDefaultVirtualPools();
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+  fetchGoogleSheetRoster(true);
+}
+
+async function fetchGoogleSheetRoster(manual = false) {
+  const sheetObj = userAccessibleSheets[currentSheetIdx];
+  if (!sheetObj || !sheetObj.id) return;
+
+  const badge = document.getElementById("syncStatusBadge");
+  badge.className = "sync-status sync-loading";
+  badge.innerText = "🟡 同步中...";
+
+  const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetObj.id}/export?format=csv`;
+  const gvizUrl = `https://docs.google.com/spreadsheets/d/${sheetObj.id}/gviz/tq?tqx=out:csv`;
+
+  let text = "";
+  try {
+    let res = await fetch(exportUrl);
+    if (!res.ok) res = await fetch(gvizUrl);
+    if (!res.ok) throw new Error("HTTP error " + res.status);
+    text = await res.text();
+  } catch (err) {
+    try {
+      const res = await fetch(gvizUrl);
+      if (!res.ok) throw new Error("HTTP error " + res.status);
+      text = await res.text();
+    } catch (err2) {
+      badge.className = "sync-status sync-local";
+      badge.innerText = "⚪ 未同步 (離線)";
+      if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，請確認試算表開啟檢視權限。`);
+      rebuildLineupsFromPools(true);
+      refreshInningSelectOptions();
+      renderLineupTable();
+      loadCurrentPADisplay();
+      return;
+    }
+  }
+
+  const hasData = parseAndUpdateRosterFromCSV(text);
+  if (hasData) {
+    badge.className = "sync-status sync-online";
+    badge.innerText = "🟢 已同步";
+    if (manual) alert(`✅ [${sheetObj.name}] 同步成功！\n先攻隊伍：${teamPools.A.name}\n後攻隊伍：${teamPools.B.name}`);
+  } else {
+    badge.className = "sync-status sync-local";
+    badge.innerText = "⚪ 空白名單";
+    if (manual) alert(`ℹ️ [${sheetObj.name}] 為空白名冊，已載入預設名單！`);
+  }
+
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function parseCSVLine(line) {
+  const parts = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let c = 0; c < line.length; c++) {
+    const char = line[c];
+    if (char === '"' || char === "'") inQuotes = !inQuotes;
+    else if (char === ',' && !inQuotes) {
+      parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += char;
+    }
+  }
+  parts.push(cur.trim());
+  return parts.map(s => s.replace(/^["']|["']$/g, '').trim());
+}
+
+function parseAndUpdateRosterFromCSV(csv) {
+  const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length <= 1) return false;
+
+  const headerParts = parseCSVLine(lines[0]);
+  let customTeamAName = (headerParts[1] || "").replace(/守位$/i, '').trim() || "A隊";
+  let customTeamBName = (headerParts[3] || "").replace(/守位$/i, '').trim() || "B隊";
+
+  const newPools = {
+    A: { name: customTeamAName, A: [], B: [], Sub: [] },
+    B: { name: customTeamBName, A: [], B: [], Sub: [] }
+  };
+
+  for (let i = 1; i < lines.length; i++) {
+    const cleanParts = parseCSVLine(lines[i]);
+    if (cleanParts.length < 2) continue;
+
+    const orderStr = cleanParts[0];
+    const nameA = cleanParts[1] || "";
+    const posA = (cleanParts[2] || "").toUpperCase();
+    const nameB = cleanParts[3] || "";
+    const posB = (cleanParts[4] || "").toUpperCase();
+
+    const num = parseInt(orderStr, 10);
+    if (!isNaN(num)) {
+      if (num >= 1 && num <= 9) {
+        if (nameA) newPools.A.A.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.A.push({ name: nameB, pos: posB });
+      } else if (num >= 10 && num <= 18) {
+        if (nameA) newPools.A.B.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.B.push({ name: nameB, pos: posB });
+      } else {
+        if (nameA) newPools.A.Sub.push(nameA);
+        if (nameB) newPools.B.Sub.push(nameB);
+      }
+    } else {
+      if (nameA) newPools.A.Sub.push(nameA);
+      if (nameB) newPools.B.Sub.push(nameB);
+    }
+  }
+
+  const hasValid = (newPools.A.A.length > 0 || newPools.B.A.length > 0);
+  if (hasValid) {
+    teamPools.A = newPools.A;
+    teamPools.B = newPools.B;
+    return true;
+  }
+  return false;
+}
+
+/* ================= QR-Code 產生邏輯 ================= */
+let qrcodeInstance = null;
+let isQrZoomed = false;
+
+function openQRCodeModal() {
+  const modal = document.getElementById("qrModal");
+  const content = document.getElementById("qrModalContent");
+  const summaryBox = document.getElementById("qrConfigSummary");
+  const qrCanvas = document.getElementById("qrcodeCanvas");
+
+  isQrZoomed = false;
+  content.classList.remove("zoomed");
+
+  const currentSheet = userAccessibleSheets[currentSheetIdx];
+  const awayName = (teamPools[matchOrder.away] && teamPools[matchOrder.away].name) ? teamPools[matchOrder.away].name : "先攻隊";
+  const homeName = (teamPools[matchOrder.home] && teamPools[matchOrder.home].name) ? teamPools[matchOrder.home].name : "後攻隊";
+
+  summaryBox.innerHTML = `
+    <b>綁定對戰設定：</b><br>
+    • 對戰名冊：<b>${currentSheet.name}</b><br>
+    • 先攻隊伍：<b>${awayName}</b> ｜ 後攻隊伍：<b>${homeName}</b>
+  `;
+
+  const baseUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+  const studentUrl = `${baseUrl}?sheetId=${encodeURIComponent(currentSheet.id)}&sheetName=${encodeURIComponent(currentSheet.name)}&away=${matchOrder.away}&home=${matchOrder.home}&lock=1`;
+
+  qrCanvas.innerHTML = "";
+  qrcodeInstance = new QRCode(qrCanvas, {
+    text: studentUrl,
+    width: 200,
+    height: 200,
+    colorDark: "#0f172a",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  modal.style.display = "flex";
+}
+
+function closeQRCodeModal() {
+  document.getElementById("qrModal").style.display = "none";
+}
+
+function toggleQrZoom() {
+  const content = document.getElementById("qrModalContent");
+  const qrCanvas = document.getElementById("qrcodeCanvas");
+  isQrZoomed = !isQrZoomed;
+
+  const currentSheet = userAccessibleSheets[currentSheetIdx];
+  const baseUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+  const studentUrl = `${baseUrl}?sheetId=${encodeURIComponent(currentSheet.id)}&sheetName=${encodeURIComponent(currentSheet.name)}&away=${matchOrder.away}&home=${matchOrder.home}&lock=1`;
+
+  qrCanvas.innerHTML = "";
+  const size = isQrZoomed ? 360 : 200;
+  if (isQrZoomed) content.classList.add("zoomed");
+  else content.classList.remove("zoomed");
+
+  qrcodeInstance = new QRCode(qrCanvas, {
+    text: studentUrl,
+    width: size,
+    height: size,
+    colorDark: "#0f172a",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
+
+/* ================= 畫面渲染與操作邏輯 ================= */
+function renderLineupTable() {
+  const meta = getInningMeta(currentInning);
+  const curLineup = inningLineups[currentInning];
+  const teamObj = teamPools[meta.teamKey] || { A: [], B: [], Sub: [] };
+
+  const groupRoster = teamObj[meta.groupKey] || [];
+  const groupNames = groupRoster.map(p => (typeof p === "object" ? p.name : p));
+  const eligibleRoster = [...groupNames, ...(teamObj.Sub || [])];
+
+  document.getElementById("teamNameHeader").innerText = meta.title;
+  const tbody = document.getElementById("lineupTableBody");
+  tbody.innerHTML = "";
+
+  curLineup.forEach((player, idx) => {
+    const tr = document.createElement("tr");
+    tr.className = `lineup-row ${idx === currentPAIndex ? "active" : ""}`;
+    tr.onclick = (e) => {
+      if (!e.target.classList.contains("player-select") && !e.target.classList.contains("pos-select")) {
+        selectPA(idx);
+      }
+    };
+
+    const usedPositions = curLineup.filter((p, i) => i !== idx && p.pos !== "").map(p => p.pos);
+    const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
+    let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
+    posOptions += availablePositions.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
+
+    const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
+    const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
+
+    let nameOptions = "";
+    nameOptions += `<optgroup label="${meta.groupKey}組 先發">`;
+    availableNames.filter(n => groupNames.includes(n)).forEach(n => {
+      nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>${n}</option>`;
+    });
+    nameOptions += `</optgroup>`;
+
+    const availableSubs = availableNames.filter(n => (teamObj.Sub || []).includes(n));
+    if (availableSubs.length > 0) {
+      nameOptions += `<optgroup label="候補名單">`;
+      availableSubs.forEach(n => {
+        nameOptions += `<option value="${n}" ${n === player.name ? 'selected' : ''}>★ ${n}</option>`;
+      });
+      nameOptions += `</optgroup>`;
+    }
+
+    if (!eligibleRoster.includes(player.name)) {
+      nameOptions += `<option value="${player.name}" selected>${player.name}</option>`;
+    }
+
+    tr.innerHTML = `
+      <td>
+        <select class="pos-select" onchange="changePlayerPos(${idx}, this.value)">
+          ${posOptions}
+        </select>
+      </td>
+      <td>
+        <select class="player-select" onchange="changePlayerName(${idx}, this.value)">
+          ${nameOptions}
+        </select>
+      </td>
+      <td>
+        <span class="order-tag" onclick="selectPA(${idx})" title="點擊切換至此打序">${idx + 1}</span>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function changePlayerName(idx, newName) {
+  inningLineups[currentInning][idx].name = newName;
+  for (let inn = currentInning + 4; inn < 8; inn += 4) {
+    if (!records[inn].some(r => r.score > 0 || r.hitX !== null || r.battingResult)) {
+      inningLineups[inn][idx].name = newName;
+    }
+  }
+  renderLineupTable();
+}
+
+function changePlayerPos(idx, newPos) {
+  inningLineups[currentInning][idx].pos = newPos;
+  for (let inn = currentInning + 4; inn < 8; inn += 4) {
+    if (!records[inn].some(r => r.score > 0 || r.hitX !== null || r.battingResult)) {
+      inningLineups[inn][idx].pos = newPos;
+    }
+  }
+  renderLineupTable();
+}
+
+function selectPA(index) {
+  currentPAIndex = index;
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function navigatePA(step) {
+  currentPAIndex = (currentPAIndex + step + 9) % 9;
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function changeInning(innVal) {
+  currentInning = parseInt(innVal, 10);
+  currentPAIndex = 0;
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
+function loadCurrentPADisplay() {
+  const rec = records[currentInning][currentPAIndex];
+  const meta = getInningMeta(currentInning);
+  
+  document.getElementById("curInningTitle").innerText = meta.name;
+  document.getElementById("curPANumber").innerText = currentPAIndex + 1;
+  document.getElementById("inningSelect").value = currentInning;
+
+  renderBattingResultBadge();
+  document.getElementById("scoreValue").innerText = rec.score;
+
+  updateBaseColor("base1", rec.b1);
+  updateBaseColor("base2", rec.b2);
+  updateBaseColor("base3", rec.b3);
+
+  renderFieldMarkers();
+}
+
+function renderBattingResultBadge() {
+  const rec = records[currentInning][currentPAIndex];
+  const triggerZone = document.getElementById("battingTriggerZone");
+
+  if (!rec.battingResult) {
+    triggerZone.innerHTML = `
+      <div class="batting-placeholder">
+        <div style="font-size: 15px; font-weight: bold;">＋ 登記打擊表現</div>
+        <div style="font-size: 11px; opacity: 0.8; margin-top: 1px;">點擊選擇代號</div>
+      </div>
+    `;
+    return;
+  }
+
+  const item = BATTING_RECORDS_DATA.find(d => d.code === rec.battingResult);
+  if (!item) return;
+
+  triggerZone.innerHTML = `
+    <div class="batting-badge-card color-${item.category}">
+      <span class="badge-clear-btn" onclick="clearBattingResult(event)" title="清除此打擊記錄">✕</span>
+      <div class="badge-top-row">
+        <span class="badge-code">${item.code}</span>
+        <span class="badge-name">${item.name}</span>
+      </div>
+      <div class="badge-desc" title="${item.desc}">${item.desc}</div>
+    </div>
+  `;
+}
+
+function buildBattingModalUI() {
+  const gridHit = document.getElementById("gridHit");
+  const gridOut = document.getElementById("gridOut");
+  if (!gridHit || !gridOut) return;
+
+  gridHit.innerHTML = "";
+  gridOut.innerHTML = "";
+
+  BATTING_RECORDS_DATA.forEach(item => {
+    const card = document.createElement("div");
+    card.className = `batting-choice-item color-${item.category}`;
+    card.onclick = () => selectBattingResult(item.code);
+
+    card.innerHTML = `
+      <div class="choice-badge">${item.code}</div>
+      <div class="choice-text">
+        <div class="choice-name">${item.name}</div>
+        <div class="choice-desc">${item.desc}</div>
+      </div>
+    `;
+
+    if (item.category === "hit") gridHit.appendChild(card);
+    else if (item.category === "out") gridOut.appendChild(card);
+  });
+}
+
+function openBattingResultModal() {
+  const curPlayer = inningLineups[currentInning][currentPAIndex];
+  document.getElementById("battingModalTitle").innerText = `⚾ 登記打擊表現 (第 ${currentPAIndex + 1} 棒：${curPlayer.name || '打者'})`;
+  document.getElementById("battingModal").style.display = "flex";
+}
+
+function closeBattingResultModal() {
+  document.getElementById("battingModal").style.display = "none";
+}
+
+function selectBattingResult(code) {
+  const rec = records[currentInning][currentPAIndex];
+  rec.battingResult = code;
+
+  if (code === "1B") {
+    rec.b1 = true;
+    rec.b2 = false;
+    rec.b3 = false;
+  } else if (code === "2B") {
+    rec.b1 = false;
+    rec.b2 = true;
+    rec.b3 = false;
+  } else if (code === "3B") {
+    rec.b1 = false;
+    rec.b2 = false;
+    rec.b3 = true;
+  } else if (code === "HR") {
+    rec.b1 = false;
+    rec.b2 = false;
+    rec.b3 = false;
+    rec.score = Math.max(1, rec.score);
+  } else if (code === "") {
+    rec.b1 = false;
+    rec.b2 = false;
+    rec.b3 = false;
+  }
+
+  closeBattingResultModal();
+  loadCurrentPADisplay();
+}
+
+function clearBattingResult(evt) {
+  if (evt) evt.stopPropagation();
+  const rec = records[currentInning][currentPAIndex];
+  rec.battingResult = "";
+  rec.b1 = false;
+  rec.b2 = false;
+  rec.b3 = false;
+  loadCurrentPADisplay();
+}
+
+function modifyScore(delta) {
+  const rec = records[currentInning][currentPAIndex];
+  rec.score = Math.max(0, rec.score + delta);
+  document.getElementById("scoreValue").innerText = rec.score;
+}
+
+function toggleBase(baseNum) {
+  const rec = records[currentInning][currentPAIndex];
+  rec[`b${baseNum}`] = !rec[`b${baseNum}`];
+  updateBaseColor(`base${baseNum}`, rec[`b${baseNum}`]);
+}
+function updateBaseColor(baseId, isFilled) {
+  document.getElementById(baseId).setAttribute("fill", isFilled ? "#000" : "#fff");
+}
+
+function handleFieldClick(evt) {
+  const svg = document.getElementById("fieldSvg");
+  const rect = svg.getBoundingClientRect();
+  tempClickPos = {
+    x: Math.round((evt.clientX - rect.left) * (500 / rect.width)),
+    y: Math.round((evt.clientY - rect.top) * (450 / rect.height))
+  };
+  document.getElementById("ballTypeModal").style.display = "block";
+}
+
+function confirmBallType(type) {
+  if (tempClickPos) {
+    const rec = records[currentInning][currentPAIndex];
+    rec.hitX = tempClickPos.x;
+    rec.hitY = tempClickPos.y;
+    rec.hitType = type;
+  }
+  document.getElementById("ballTypeModal").style.display = "none";
+  renderFieldMarkers();
+}
+
+function handleMarkerClick(batterIdx, evt) {
+  if (evt) evt.stopPropagation();
+  if (batterIdx === currentPAIndex) {
+    const rec = records[currentInning][batterIdx];
+    rec.hitX = null; rec.hitY = null; rec.hitType = "";
+    renderFieldMarkers();
+  }
+}
+
+function renderFieldMarkers() {
+  const group = document.getElementById("hitMarkersGroup");
+  group.innerHTML = "";
+  for (let i = 0; i < 9; i++) {
+    if (i !== currentPAIndex) renderSingleMarker(group, i, false);
+  }
+  renderSingleMarker(group, currentPAIndex, true);
+}
+
+function renderSingleMarker(container, idx, isCur) {
+  const r = records[currentInning][idx];
+  if (r.hitX === null || r.hitY === null) return;
+
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.className = isCur ? "hit-marker-group cur-marker" : "hit-marker-group other-marker";
+  if (isCur) g.onclick = (e) => handleMarkerClick(idx, e);
+
+  const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  circle.setAttribute("cx", r.hitX); circle.setAttribute("cy", r.hitY);
+  circle.setAttribute("r", isCur ? "13" : "11");
+  circle.setAttribute("fill", isCur ? "#ef4444" : "#1e3a8a");
+  circle.setAttribute("stroke", "#fff"); circle.setAttribute("stroke-width", "2");
+
+  const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  text.setAttribute("x", r.hitX); text.setAttribute("y", r.hitY + 4);
+  text.setAttribute("fill", "#fff"); text.setAttribute("font-size", isCur ? "13" : "11");
+  text.setAttribute("font-weight", "bold"); text.setAttribute("text-anchor", "middle");
+  text.textContent = idx + 1;
+
+  g.appendChild(circle); g.appendChild(text);
+
+  if (r.hitType) {
+    const typeBg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    typeBg.setAttribute("x", r.hitX + 13); typeBg.setAttribute("y", r.hitY - 10);
+    typeBg.setAttribute("width", "18"); typeBg.setAttribute("height", "18");
+    typeBg.setAttribute("rx", "3"); typeBg.setAttribute("fill", r.hitType === "滾" ? "#0284c7" : "#d97706");
+
+    const typeText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    typeText.setAttribute("x", r.hitX + 22); typeText.setAttribute("y", r.hitY + 3);
+    typeText.setAttribute("fill", "#fff"); typeText.setAttribute("font-size", "11");
+    typeText.setAttribute("font-weight", "bold"); typeText.setAttribute("text-anchor", "middle");
+    typeText.textContent = r.hitType;
+
+    g.appendChild(typeBg); g.appendChild(typeText);
+  }
+  container.appendChild(g);
+}
+
+/* ================= 名單手動設定視窗 ================= */
+function openRosterModal() {
+  const formatList = (arr) => arr.map(p => (typeof p === "object" ? `${p.name} ${p.pos || ''}`.trim() : p)).join("\n");
+  document.getElementById("awayRosterAInput").value = formatList(teamPools.A.A);
+  document.getElementById("awayRosterBInput").value = formatList(teamPools.A.B);
+  document.getElementById("awayRosterSubInput").value = (teamPools.A.Sub || []).join("\n");
+
+  document.getElementById("homeRosterAInput").value = formatList(teamPools.B.A);
+  document.getElementById("homeRosterBInput").value = formatList(teamPools.B.B);
+  document.getElementById("homeRosterSubInput").value = (teamPools.B.Sub || []).join("\n");
+
+  document.getElementById("rosterModalTeamATitle").innerText = `【${teamPools.A.name}】名單設定`;
+  document.getElementById("rosterModalTeamBTitle").innerText = `【${teamPools.B.name}】名單設定`;
+  document.getElementById("rosterModal").style.display = "flex";
+}
+function closeRosterModal() {
+  document.getElementById("rosterModal").style.display = "none";
+}
+function saveRosterModal() {
+  const parseWithPos = (id) => document.getElementById(id).value.split(/[\n,，]+/).map(s => s.trim()).filter(Boolean).map(line => {
+    const tokens = line.split(/\s+/);
+    return { name: tokens[0], pos: (tokens[1] || "").toUpperCase() };
+  });
+  const parsePlain = (id) => document.getElementById(id).value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean);
+
+  teamPools.A.A = parseWithPos("awayRosterAInput");
+  teamPools.A.B = parseWithPos("awayRosterBInput");
+  teamPools.A.Sub = parsePlain("awayRosterSubInput");
+  teamPools.B.A = parseWithPos("homeRosterAInput");
+  teamPools.B.B = parseWithPos("homeRosterBInput");
+  teamPools.B.Sub = parsePlain("homeRosterSubInput");
+
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  closeRosterModal();
+}
+
+/* ================= 全場大表 ================= */
+function toggleView(view) {
+  if (view === 'record') {
+    document.getElementById("recordView").style.display = "grid";
+    document.getElementById("summaryView").style.display = "none";
+  } else {
+    buildFullSummary();
+    document.getElementById("recordView").style.display = "none";
+    document.getElementById("summaryView").style.display = "block";
+  }
+}
+
+function createMiniBaseSvg(b1, b2, b3) {
+  return `
+    <svg style="width:26px; height:26px;" viewBox="0 0 160 100">
+      <polygon points="80,10 98,28 80,46 62,28" fill="${b2 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
+      <polygon points="36,46 54,64 36,82 18,64" fill="${b3 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
+      <polygon points="124,46 142,64 124,82 106,64" fill="${b1 ? '#000' : '#fff'}" stroke="#000" stroke-width="4"/>
+    </svg>
+  `;
+}
+
+function buildFullSummary() {
+  const container = document.getElementById("summaryTableContainer");
+  const awayScores = [0, 0, 0, 0];
+  const homeScores = [0, 0, 0, 0];
+
+  for (let inn = 0; inn < 8; inn++) {
+    for (let p = 0; p < 9; p++) {
+      const s = records[inn][p].score;
+      if (inn % 2 === 0) awayScores[Math.floor(inn / 2)] += s;
+      else homeScores[Math.floor(inn / 2)] += s;
+    }
+  }
+
+  const awayTeamName = (teamPools[matchOrder.away] && teamPools[matchOrder.away].name) ? teamPools[matchOrder.away].name : "先攻";
+  const homeTeamName = (teamPools[matchOrder.home] && teamPools[matchOrder.home].name) ? teamPools[matchOrder.home].name : "後攻";
+
+  let html = `
+    <table class="summary-table" style="margin-bottom:8px;">
+      <tr>
+        <th style="width:120px;">隊伍 \\ 局數</th><th>1 (A組)</th><th>2 (B組)</th><th>3 (A組)</th><th>4 (B組)</th><th>總分 (R)</th>
+      </tr>
+      <tr>
+        <td><b>先攻 (${awayTeamName})</b></td>${awayScores.map(s => `<td>${s}</td>`).join('')}<td><b>${awayScores.reduce((a,b)=>a+b,0)}</b></td>
+      </tr>
+      <tr>
+        <td><b>後攻 (${homeTeamName})</b></td>${homeScores.map(s => `<td>${s}</td>`).join('')}<td><b>${homeScores.reduce((a,b)=>a+b,0)}</b></td>
+      </tr>
+    </table>
+
+    <table class="summary-table">
+      <thead>
+        <tr>
+          <th style="width:28px;">打序</th>
+          <th style="width:85px;">1 ▲ (先-${awayTeamName})</th><th style="width:85px;">2 ▲</th><th style="width:85px;">3 ▲</th><th style="width:85px;">4 ▲</th>
+          <th style="width:28px;">打序</th>
+          <th style="width:85px;">1 ▼ (後-${homeTeamName})</th><th style="width:85px;">2 ▼</th><th style="width:85px;">3 ▼</th><th style="width:85px;">4 ▼</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  for (let i = 0; i < 9; i++) {
+    html += `<tr><td><b>${i+1}</b></td>`;
+    for (let inn = 0; inn < 8; inn += 2) {
+      const p = inningLineups[inn][i];
+      const r = records[inn][i];
+      const resText = r.battingResult ? `<b>${r.battingResult}</b>` : '';
+      const typeText = r.hitType ? `(${r.hitType})` : '';
+      const scoreText = r.score ? `+${r.score}` : '';
+      const info = `${resText} ${typeText} ${scoreText}`.trim();
+      html += `
+        <td>
+          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">${p.pos ? `(${p.pos})` : ''}</span></div>
+          ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
+          <div style="font-size:10px; color:#c00;">${info || '-'}</div>
+        </td>
+      `;
+    }
+
+    html += `<td><b>${i+1}</b></td>`;
+    for (let inn = 1; inn < 8; inn += 2) {
+      const p = inningLineups[inn][i];
+      const r = records[inn][i];
+      const resText = r.battingResult ? `<b>${r.battingResult}</b>` : '';
+      const typeText = r.hitType ? `(${r.hitType})` : '';
+      const scoreText = r.score ? `+${r.score}` : '';
+      const info = `${resText} ${typeText} ${scoreText}`.trim();
+      html += `
+        <td>
+          <div class="sub-name-tag">${p.name} <span style="font-size:9px; color:#555;">${p.pos ? `(${p.pos})` : ''}</span></div>
+          ${createMiniBaseSvg(r.b1, r.b2, r.b3)}
+          <div style="font-size:10px; color:#c00;">${info || '-'}</div>
+        </td>
+      `;
+    }
+    html += `</tr>`;
+  }
+
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+
+  const miniContainer = document.getElementById("summaryMiniFields");
+  miniContainer.innerHTML = "";
+  for (let inn = 0; inn < 8; inn++) {
+    const meta = getInningMeta(inn);
+    let dots = "";
+    for (let i = 0; i < 9; i++) {
+      const r = records[inn][i];
+      if (r.hitX !== null) {
+        dots += `<circle cx="${r.hitX}" cy="${r.hitY}" r="14" fill="#1e3a8a"/>`;
+        dots += `<text x="${r.hitX}" y="${r.hitY+4}" fill="#fff" font-size="11" font-weight="bold" text-anchor="middle">${i+1}${r.hitType||''}</text>`;
+      }
+    }
+    miniContainer.innerHTML += `
+      <div class="mini-field-card">
+        <div style="font-size:11px; font-weight:bold;">${meta.name} (${meta.title})</div>
+        <svg viewBox="0 0 500 450" style="width:100%; height:auto;">
+          <path d="M 250 380 L 30 160 A 311 311 0 0 1 470 160 Z" fill="#fafafa" stroke="#333" stroke-width="4"/>
+          <polygon points="250,380 150,280 250,180 350,280" fill="none" stroke="#555" stroke-width="3"/>
+          ${dots}
+        </svg>
+      </div>
+    `;
+  }
+}
+</script>
+</body>
+</html>
