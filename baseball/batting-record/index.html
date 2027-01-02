@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>樂樂棒球比賽記錄系統 (打擊記錄版)</title>
+<title>樂樂棒球比賽記錄系統</title>
 <style>
   :root {
     --border-color: #222;
@@ -594,7 +594,7 @@
           </div>
         </div>
 
-        <!-- 需求 1 & 2：打擊表現記錄區域 (替換原出局區) -->
+        <!-- 打擊表現記錄區域 -->
         <div class="grid-col">
           <div class="grid-header">打擊表現</div>
           <div class="grid-content">
@@ -681,7 +681,7 @@
     <div class="batting-group-title">守備失誤類</div>
     <div class="batting-grid" id="gridError"></div>
 
-    <!-- 出局類 -->
+    <!-- 出局類 (含新增的 TB 甩棒出局) -->
     <div class="batting-group-title">出局類</div>
     <div class="batting-grid" id="gridOut"></div>
 
@@ -745,7 +745,7 @@
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
 /** 
- * 樂樂棒球標準打擊代號配置表
+ * 樂樂棒球標準打擊代號配置表 (已加入 TB 甩棒出局)
  */
 const BATTING_RECORDS_DATA = [
   // 安打類
@@ -757,16 +757,17 @@ const BATTING_RECORDS_DATA = [
   // 失誤類
   { code: "E",  name: "守備失誤",   category: "error", desc: "因守備失誤安全上壘" },
   { code: "E5", name: "傳球出界",   category: "error", desc: "傳球出界超過5公尺" },
-  // 出局類
+  // 出局類 (新增 TB 甩棒出局)
   { code: "K",  name: "三振",       category: "out",   desc: "打者遭三振出局" },
   { code: "FO", name: "飛球出局",   category: "out",   desc: "擊出飛球遭接殺" },
-  { code: "GO", name: "滾地球出局", category: "out",   desc: "滾地球遭封殺或判出局" }
+  { code: "GO", name: "滾地球出局", category: "out",   desc: "滾地球遭封殺或判出局" },
+  { code: "TB", name: "甩棒出局",   category: "out",   desc: "打者擊球後甩出球棒判出局" }
 ];
 
 /** 4 組試算表 ID */
 const BATTLE_SHEETS = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
-  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnanBeQUFKWrcNzVgJcJ2hU" },
+  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" },
   { name: "對戰表 3", id: "1x1h4Lpx-lqOROPy7wfBgNmMgamAPpCYZYcvsPItEjL0" },
   { name: "對戰表 4", id: "1txFu9YB_J-sPaucesHNqjPSUq4Xuqr9JoJtu1A-Kpiw" }
 ];
@@ -808,11 +809,11 @@ let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   }));
 });
 
-// records 資料包含打擊表現 result
+// records 結構包含打擊表現代號 battingResult
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
     b1: false, b2: false, b3: false,
-    battingResult: "", // 儲存打擊代碼 (H, 1B, 2B, 3B, HR, E, E5, K, FO, GO)
+    battingResult: "", // 儲存代碼：H, 1B, 2B, 3B, HR, E, E5, K, FO, GO, TB
     score: 0,
     hitX: null, hitY: null,
     hitType: "",
@@ -1124,7 +1125,7 @@ function loadCurrentPADisplay() {
   renderFieldMarkers();
 }
 
-/* ================= 需求 2 & 3：打擊表現卡片渲染與彈出選擇 ================= */
+/* ================= 打擊表現卡片渲染與彈出選擇 ================= */
 function renderBattingResultBadge() {
   const rec = records[currentInning][currentPAIndex];
   const triggerZone = document.getElementById("battingTriggerZone");
@@ -1199,7 +1200,7 @@ function selectBattingResult(code) {
   const rec = records[currentInning][currentPAIndex];
   rec.battingResult = code;
 
-  // 貼心連動：若選 1B/2B/3B/HR 自動輔助推進壘包與得分 (可手動再更改)
+  // 貼心連動：若選 1B/2B/3B/HR 自動輔助推進壘包與得分
   if (code === "1B") rec.b1 = true;
   else if (code === "2B") rec.b2 = true;
   else if (code === "3B") rec.b3 = true;
@@ -1381,7 +1382,7 @@ function saveRosterModal() {
   closeRosterModal();
 }
 
-/* ================= 全場大表 (含打擊表現連動) ================= */
+/* ================= 全場大表 (含 TB 甩棒出局連動) ================= */
 function toggleView(view) {
   if (view === 'record') {
     document.getElementById("recordView").style.display = "grid";
@@ -1491,7 +1492,7 @@ function buildFullSummary() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 
-  // 底部落點圖
+  // 底部落點分佈大表
   const miniContainer = document.getElementById("summaryMiniFields");
   miniContainer.innerHTML = "";
   for (let inn = 0; inn < 8; inn++) {
