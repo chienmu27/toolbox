@@ -8,6 +8,8 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <!-- 引入 QRCode.js 函式庫 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- 引入 SheetJS (解析與匯出 Excel 必備) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root {
     --border-color: #222;
@@ -21,7 +23,7 @@
   * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; touch-action: manipulation; }
   body { margin: 0; padding: 10px; background: #f8fafc; color: #111; user-select: none; }
   
-  /* 登入專用畫面：白底、置中偏上方 */
+  /* 登入主畫面：白底、置頂居中 */
   #loginScreen {
     position: fixed;
     top: 0; left: 0;
@@ -33,7 +35,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: 35px 16px 20px 16px;
+    padding: 45px 16px 20px 16px;
   }
   .login-card {
     width: 100%;
@@ -42,13 +44,13 @@
     border: 1px solid #cbd5e1;
     border-radius: 12px;
     box-shadow: 0 6px 25px rgba(0, 0, 0, 0.08);
-    padding: 28px 24px;
+    padding: 32px 24px;
     text-align: center;
   }
-  .login-logo { font-size: 42px; margin-bottom: 8px; }
+  .login-logo { font-size: 46px; margin-bottom: 8px; }
   .login-title { font-size: 20px; font-weight: 900; color: #1e3a8a; margin: 0 0 6px 0; }
-  .login-subtitle { font-size: 13px; color: #64748b; margin-bottom: 22px; }
-  .login-btn-container { display: flex; justify-content: center; margin-bottom: 16px; min-height: 44px; }
+  .login-subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+  .login-btn-container { display: flex; justify-content: center; margin-bottom: 8px; min-height: 44px; }
   .login-alert {
     display: none;
     background: #fef2f2;
@@ -60,22 +62,6 @@
     text-align: left;
     margin-top: 14px;
     line-height: 1.5;
-  }
-  .login-config-toggle {
-    margin-top: 18px;
-    font-size: 11px;
-    color: #64748b;
-    cursor: pointer;
-    text-decoration: underline;
-  }
-  .login-config-box {
-    display: none;
-    margin-top: 10px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 10px;
-    text-align: left;
   }
 
   .app-container { max-width: 1250px; margin: 0 auto; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); display: none; }
@@ -121,6 +107,7 @@
   button.btn-gray { background: var(--gray); }
   button.btn-swap { background: #8b5cf6; }
   button.btn-qr { background: #0284c7; }
+  button.btn-import { background: #d97706; }
 
   /* 狀態燈號與身份標籤 */
   .sync-status {
@@ -270,6 +257,44 @@
   .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
   .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
 
+  /* 匯入 Excel 專用彈跳視窗樣式 */
+  .import-modal-content {
+    background: #fff;
+    width: 100%;
+    max-width: 650px;
+    max-height: 88vh;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .import-drop-zone {
+    border: 2px dashed #94a3b8;
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    margin: 12px 0;
+    transition: all 0.2s;
+  }
+  .import-drop-zone:hover {
+    border-color: var(--primary);
+    background: #eff6ff;
+  }
+  .import-preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+    text-align: center;
+  }
+  .import-preview-table th, .import-preview-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px;
+  }
+  .import-preview-table th { background: #f1f5f9; }
+
   /* QR-Code 彈跳視窗 */
   .qr-modal-content { background: #fff; width: 100%; max-width: 440px; border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); text-align: center; display: flex; flex-direction: column; align-items: center; transition: all 0.3s ease; }
   .qr-modal-content.zoomed { max-width: 580px; }
@@ -304,32 +329,24 @@
 </head>
 <body>
 
-<!-- 0. 登入主畫面 (白底、對話方塊置頂居中) -->
+<!-- 1. 登入主畫面 (純白底、對話方塊水平置中置頂，無 Client ID 設定) -->
 <div id="loginScreen">
   <div class="login-card">
     <div class="login-logo">⚾</div>
     <h2 class="login-title">樂樂棒球比賽記錄系統</h2>
     <div class="login-subtitle">請使用學校 Google 帳號登入系統</div>
 
-    <!-- Google 登入按鈕掛載點 -->
+    <!-- Google 官方登入按鈕 -->
     <div class="login-btn-container" id="gSignInBtnContainer">
       <div id="gSignInBtn"></div>
     </div>
 
-    <!-- 未核准 / 錯誤提示區塊 -->
+    <!-- 登入警示與未審核說明 -->
     <div id="loginAlertBox" class="login-alert"></div>
-
-    <!-- Client ID 設定收合選單 (方便管理者設定 Google OAuth Client ID) -->
-    <div class="login-config-toggle" onclick="toggleConfigBox()">⚙️ Google OAuth Client ID 設定</div>
-    <div class="login-config-box" id="loginConfigBox">
-      <label style="font-size: 11px; font-weight: bold; color: #334155;">OAuth Client ID：</label>
-      <input type="text" id="customClientIdInput" style="width: 100%; font-size: 12px; padding: 4px; margin: 4px 0 8px 0;" placeholder="輸入 Google OAuth Client ID">
-      <button class="btn-accent" style="width: 100%; font-size: 11px; padding: 5px;" onclick="saveCustomClientId()">儲存設定並套用</button>
-    </div>
   </div>
 </div>
 
-<!-- 系統主容器 -->
+<!-- 2. 系統主畫面 -->
 <div class="app-container" id="appContainer">
   <!-- 單列工具列 -->
   <div class="toolbar">
@@ -338,7 +355,7 @@
       <select id="inningSelect" onchange="changeInning(this.value)"></select>
     </div>
 
-    <!-- 對戰表選單 (依權限動態列出) -->
+    <!-- 對戰表選單 (依身分權限動態列出) -->
     <div class="toolbar-group">
       <label>名冊：</label>
       <select id="battleSheetSelect" onchange="changeBattleSheet(this.value)"></select>
@@ -349,11 +366,12 @@
     <!-- 使用者資訊標籤 -->
     <div id="userBadge" class="user-badge" style="display: none;"></div>
     <!-- 學生鎖定提示標籤 -->
-    <div id="studentLockBadge" class="student-lock-badge">🔒 學生記錄模式</div>
+    <div id="studentLockBadge" class="student-lock-badge">🔒 學生記錄模式 (攻守與名冊已鎖定)</div>
 
     <!-- 按鈕組 -->
     <div class="toolbar-group">
       <button class="btn-swap" id="btnSwapOrder" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
+      <button class="btn-import" id="btnImportExcel" onclick="openImportModal()">📥 匯入對戰表</button>
       <button class="btn-qr" id="btnGenQR" onclick="openQRCodeModal()">📱 產生記錄QR碼</button>
       <button class="btn-gray" onclick="openRosterModal()">📋 名單查看</button>
       <button onclick="toggleView('record')">記錄主畫面</button>
@@ -362,7 +380,7 @@
     </div>
   </div>
 
-  <!-- 1. 記錄主畫面 -->
+  <!-- 記錄主畫面 -->
   <div id="recordView" class="record-view">
     <div class="left-sidebar">
       <div>
@@ -394,7 +412,7 @@
       </div>
     </div>
 
-    <!-- 右側控制面板 -->
+    <!-- 右側操作面板 -->
     <div class="action-panel">
       <div class="top-control-grid">
         <div class="grid-col">
@@ -461,7 +479,7 @@
     </div>
   </div>
 
-  <!-- 2. 全場統計大表 -->
+  <!-- 全場大表 -->
   <div id="summaryView">
     <div style="text-align: right; margin-bottom: 10px;">
       <button onclick="window.print()" class="btn-accent">🖨️ 列印 / 匯出 PDF</button>
@@ -469,6 +487,45 @@
     <div id="summaryTableContainer" style="overflow-x:auto;"></div>
     <div style="margin-top:20px; font-weight:bold; border-bottom:2px solid #000; padding-bottom:4px;">各半局擊球落點分佈一覽表</div>
     <div class="summary-fields-grid" id="summaryMiniFields"></div>
+  </div>
+</div>
+
+<!-- 3. Excel 匯入與範本下載視窗 -->
+<div id="importModal" class="modal-backdrop">
+  <div class="import-modal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
+      <h3 style="margin: 0; font-size: 17px; color: #1e3a8a;">📥 匯入對戰表</h3>
+      <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeImportModal()">✕</button>
+    </div>
+
+    <div style="margin: 12px 0; font-size: 13px; color: #475569; line-height: 1.5;">
+      您可下載標準範本進行編輯，填寫完成後上傳，系統將自動解析隊伍名稱與守位，並同步寫入當前所選的 Google 試算表中！
+    </div>
+
+    <!-- 下載範本按鈕 -->
+    <div style="text-align: right; margin-bottom: 8px;">
+      <button class="btn-accent" onclick="downloadExcelTemplate()">📄 下載對戰表標準範本 (.xlsx)</button>
+    </div>
+
+    <!-- 拖曳或選擇檔案區 -->
+    <div class="import-drop-zone" onclick="document.getElementById('excelFileInput').click()">
+      <div style="font-size: 32px; margin-bottom: 4px;">📊</div>
+      <div style="font-weight: bold; color: #1e3a8a;">點擊選擇 Excel 檔或拖曳檔案至此</div>
+      <div style="font-size: 11px; color: #64748b; margin-top: 4px;">支援 .xlsx、.xls、.csv 格式</div>
+      <input type="file" id="excelFileInput" style="display: none;" accept=".xlsx, .xls, .csv" onchange="handleExcelFileSelect(event)">
+    </div>
+
+    <!-- 預覽容器 -->
+    <div id="importPreviewContainer" style="display: none; margin-top: 10px;">
+      <div style="font-weight: bold; font-size: 13px; color: #15803d;" id="importPreviewTitle">✅ 檔案解析成功，請確認名單：</div>
+      <div style="max-height: 220px; overflow-y: auto; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 4px;">
+        <table class="import-preview-table" id="importPreviewTable"></table>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+        <button class="btn-gray" onclick="closeImportModal()">取消</button>
+        <button class="btn-accent" style="background:#059669;" onclick="requestWriteToGoogleSheets()">🚀 確認並自動寫入 Google 試算表</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -482,7 +539,7 @@
 
     <div style="margin-top: 10px; font-size: 13px; color: #334155; line-height: 1.5;">
       請學生使用平板掃描此碼開啟記錄系統。<br>
-      <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定之「對戰名冊」與「先後攻順序」，不需登入即可直接使用。</span>
+      <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定。</span>
     </div>
 
     <div class="qr-canvas-box" id="qrContainer" onclick="toggleQrZoom()" title="點擊放大 / 縮小 QR-Code">
@@ -569,11 +626,13 @@
 </div>
 
 <script>
+/** 
+ * 1. 固定寫入之 Google OAuth Client ID (已鎖定，免手動輸入)
+ */
+const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
+
 /** 帳號管理試算表 ID */
 const ACCOUNT_SHEET_ID = "1nHC96r8SI31eZgP9ZHC6DSb0FWbjagCitgBnXNHuZ00";
-
-/** 預設 Google OAuth Client ID (管理者可在登入畫面點「⚙️」自訂更換) */
-let GOOGLE_CLIENT_ID = localStorage.getItem("LL_GOOGLE_CLIENT_ID") || "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
 
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
@@ -589,14 +648,15 @@ const BATTING_RECORDS_DATA = [
   { code: "TB", name: "甩棒出局",   category: "out", desc: "打者擊球後甩出球棒判出局" }
 ];
 
-// 動態對戰表列表 (從帳號管理表 E 欄與 F 欄讀取)
 let userAccessibleSheets = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" }
 ];
 
 let currentSheetIdx = 0;
 let isStudentLocked = false;
-let currentUser = null; // 當前登入者資訊
+let currentUser = null;
+let parsedExcelRows = null; // 暫存匯入的 Excel 資料列
+let tokenClient = null;     // Google Sheets API 寫入授權 Client
 
 function createDefaultVirtualPools() {
   const defaultPosA1 = ["1B", "LF", "RF", "C", "3B", "SS", "CF", "2B", "P"];
@@ -642,8 +702,6 @@ let records = Array.from({ length: 8 }, () =>
 );
 
 /* ================= 權限與 Google 登入邏輯 ================= */
-
-/** JWT 解碼取得 Email 與名稱 */
 function decodeJwt(token) {
   try {
     const base64Url = token.split('.')[1];
@@ -657,11 +715,7 @@ function decodeJwt(token) {
   }
 }
 
-/** 初始化 Google Identity 登入按鈕 */
 function initGoogleAuth() {
-  const customInput = document.getElementById("customClientIdInput");
-  if (customInput) customInput.value = GOOGLE_CLIENT_ID;
-
   if (typeof google === "undefined" || !google.accounts || !google.accounts.id) {
     setTimeout(initGoogleAuth, 300);
     return;
@@ -676,24 +730,23 @@ function initGoogleAuth() {
     document.getElementById("gSignInBtn"),
     { theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 260 }
   );
-}
 
-function toggleConfigBox() {
-  const box = document.getElementById("loginConfigBox");
-  box.style.display = (box.style.display === "block") ? "none" : "block";
-}
-
-function saveCustomClientId() {
-  const val = document.getElementById("customClientIdInput").value.trim();
-  if (val) {
-    GOOGLE_CLIENT_ID = val;
-    localStorage.setItem("LL_GOOGLE_CLIENT_ID", val);
-    alert("✅ Client ID 已更新！系統即將重新載入登入元件。");
-    location.reload();
+  // 初始化 Sheets 寫入用的 OAuth2 Token Client
+  if (google.accounts.oauth2) {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "https://www.googleapis.com/auth/spreadsheets",
+      callback: (tokenResp) => {
+        if (tokenResp.error) {
+          alert("授權失敗：" + tokenResp.error);
+          return;
+        }
+        executeSheetWrite(tokenResp.access_token);
+      }
+    });
   }
 }
 
-/** 處理 Google 登入回傳 */
 async function handleGoogleSignInResponse(response) {
   const alertBox = document.getElementById("loginAlertBox");
   alertBox.style.display = "none";
@@ -713,24 +766,21 @@ async function handleGoogleSignInResponse(response) {
   alertBox.style.borderColor = "#bfdbfe";
   alertBox.innerText = `🔄 正在核對帳號權限中：${userEmail}...`;
 
-  // 抓取帳號管理試算表比對權限
   const authResult = await verifyUserFromAccountSheet(userEmail);
 
   if (!authResult.success) {
-    showLoginAlert(`⚠️ 登入失敗：${authResult.message}<br><br><b>您的登入帳號：</b>${userEmail}<br>請聯繫體育組進行登記審核。`);
+    showLoginAlert(`⚠️ 登入失敗：${authResult.message}<br><br><b>您的登入帳號：</b>${userEmail}<br>請聯繫管理者進行登記審核。`);
     return;
   }
 
-  // 驗證成功，存入 Session
   currentUser = {
     email: userEmail,
     name: authResult.userData.name || userName,
-    role: authResult.userData.role, // '管理者' 或 '教師'
+    role: authResult.userData.role,
     sheetId: authResult.userData.sheetId,
     sheetName: authResult.userData.sheetName
   };
   sessionStorage.setItem("LL_USER", JSON.stringify(currentUser));
-
   startAppWithUser(currentUser);
 }
 
@@ -743,7 +793,6 @@ function showLoginAlert(htmlMsg) {
   alertBox.innerHTML = htmlMsg;
 }
 
-/** 從帳號管理試算表查驗使用者與其 E 欄對戰表 ID */
 async function verifyUserFromAccountSheet(email) {
   const csvUrl = `https://docs.google.com/spreadsheets/d/${ACCOUNT_SHEET_ID}/export?format=csv`;
   const gvizUrl = `https://docs.google.com/spreadsheets/d/${ACCOUNT_SHEET_ID}/gviz/tq?tqx=out:csv`;
@@ -760,23 +809,19 @@ async function verifyUserFromAccountSheet(email) {
       if (!res.ok) throw new Error("gviz HTTP " + res.status);
       text = await res.text();
     } catch (e2) {
-      return { success: false, message: "無法連線至帳號管理試算表，請確認試算表開啟權限。" };
+      return { success: false, message: "無法連線至帳號管理試算表，請確認試算表開啟共用權限。" };
     }
   }
 
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (lines.length <= 1) {
-    return { success: false, message: "帳號管理表資料為空！" };
-  }
+  if (lines.length <= 1) return { success: false, message: "帳號管理表無資料！" };
 
-  // 尋找匹配的列
   let matchedUser = null;
   const allSheetsMap = new Map();
 
   for (let i = 1; i < lines.length; i++) {
     const parts = parseCSVLine(lines[i]);
     if (parts.length < 5) continue;
-    // A:UUID, B:Email, C:Name, D:Status, E:SpreadsheetID, F:班級, G:權限
     const rowEmail = (parts[1] || "").toLowerCase().trim();
     const rowName = parts[2] || "";
     const rowStatus = parts[3] || "";
@@ -800,32 +845,23 @@ async function verifyUserFromAccountSheet(email) {
     }
   }
 
-  if (!matchedUser) {
-    return { success: false, message: "此帳號尚未註冊於名冊中。" };
-  }
+  if (!matchedUser) return { success: false, message: "此帳號尚未註冊於名冊中。" };
+  if (matchedUser.status !== "核准") return { success: false, message: "帳號審核狀態為「未核准」或待審核中。" };
 
-  if (matchedUser.status !== "核准") {
-    return { success: false, message: "帳號審核狀態為「未核准」或待審核中。" };
-  }
-
-  // 儲存所有對戰表供管理者選用
   window.allDiscoveredSheets = Array.from(allSheetsMap.values());
   return { success: true, userData: matchedUser };
 }
 
-/** 登入驗證通過後啟動系統主畫面 */
 function startAppWithUser(user) {
   document.getElementById("loginScreen").style.display = "none";
   document.getElementById("appContainer").style.display = "block";
 
-  // 建立對戰表選單清單
   if (user.role === "管理者" && window.allDiscoveredSheets && window.allDiscoveredSheets.length > 0) {
     userAccessibleSheets = window.allDiscoveredSheets;
   } else {
     userAccessibleSheets = [{ name: user.sheetName || "指定對戰表", id: user.sheetId }];
   }
 
-  // 渲染名冊下拉選單
   const sheetSelect = document.getElementById("battleSheetSelect");
   sheetSelect.innerHTML = "";
   userAccessibleSheets.forEach((s, idx) => {
@@ -835,7 +871,6 @@ function startAppWithUser(user) {
     sheetSelect.appendChild(opt);
   });
 
-  // 如果是一般教師，僅能操作自己的對戰表，鎖定選單
   if (user.role !== "管理者") {
     sheetSelect.disabled = true;
     sheetSelect.title = "已鎖定為您負責的對戰表";
@@ -843,7 +878,6 @@ function startAppWithUser(user) {
     sheetSelect.disabled = false;
   }
 
-  // 標籤提示
   const badge = document.getElementById("userBadge");
   badge.style.display = "inline-flex";
   badge.innerHTML = `👤 ${user.name} (${user.role})`;
@@ -864,24 +898,218 @@ function logout() {
   }
 }
 
+/* ================= 2. Excel 匯入與範本下載核心功能 ================= */
+
+/** 下載 Excel 標準範本 */
+function downloadExcelTemplate() {
+  const templateData = [
+    ["打序", "504", "A隊守位", "502", "B隊守位"],
+    [1, "白皓文", "1B", "賴孝全", "3B"],
+    [2, "林敬宸", "LF", "吳宗穎", "SS"],
+    [3, "朱子祈", "RF", "張博丞", "CF"],
+    [4, "陳則允", "C", "林佑融", "2B"],
+    [5, "陳琦勛", "3B", "林識喆", "P"],
+    [6, "蘇煜甯", "SS", "陳舒平", "LF"],
+    [7, "陳禺安", "CF", "劉翊愷", "1B"],
+    [8, "游曉宇", "2B", "李宗順", "RF"],
+    [9, "林于亨", "P", "李哲諭", "C"],
+    [10, "陳意崴", "3B", "王胤捷", "LF"],
+    [11, "陳佐紹", "SS", "施証元", "1B"],
+    [12, "林宥衡", "CF", "楊詠丞", "RF"],
+    [13, "鐘子維", "2B", "顏伯軒", "C"],
+    [14, "陳品丞", "P", "丁珮芯", "3B"]
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(templateData);
+  // 設定欄寬
+  ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "工作表1");
+  XLSX.writeFile(wb, "樂樂棒球對戰表範本.xlsx");
+}
+
+function openImportModal() {
+  document.getElementById("importModal").style.display = "flex";
+  document.getElementById("importPreviewContainer").style.display = "none";
+  document.getElementById("excelFileInput").value = "";
+  parsedExcelRows = null;
+}
+
+function closeImportModal() {
+  document.getElementById("importModal").style.display = "none";
+}
+
+/** 讀取並解析選取的 Excel 檔案 */
+function handleExcelFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      
+      // 轉為 2D 陣列 (空儲存格補 "")
+      const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+      
+      if (!rawRows || rawRows.length < 2) {
+        alert("匯入失敗：檔案中沒有足夠的名單資料！");
+        return;
+      }
+
+      parsedExcelRows = rawRows;
+      renderImportPreview(rawRows);
+    } catch (err) {
+      console.error(err);
+      alert("檔案讀取發生錯誤，請確認檔案格式是否正確。");
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/** 渲染預覽表格 */
+function renderImportPreview(rows) {
+  const container = document.getElementById("importPreviewContainer");
+  const table = document.getElementById("importPreviewTable");
+  const title = document.getElementById("importPreviewTitle");
+  container.style.display = "block";
+
+  const teamAName = rows[0][1] || "A隊";
+  const teamBName = rows[0][3] || "B隊";
+  title.innerHTML = `✅ 成功解析：先攻隊伍【${teamAName}】vs 後攻隊伍【${teamBName}】，共 ${rows.length - 1} 筆球員資料：`;
+
+  let html = `<thead><tr><th>打序</th><th>${teamAName}</th><th>A隊守位</th><th>${teamBName}</th><th>B隊守位</th></tr></thead><tbody>`;
+  for (let i = 1; i < Math.min(rows.length, 16); i++) {
+    const r = rows[i];
+    html += `<tr><td>${r[0]}</td><td>${r[1]||''}</td><td>${r[2]||''}</td><td>${r[3]||''}</td><td>${r[4]||''}</td></tr>`;
+  }
+  if (rows.length > 16) {
+    html += `<tr><td colspan="5" style="color:#64748b;">... 更多候補球員已讀取 ...</td></tr>`;
+  }
+  html += `</tbody>`;
+  table.innerHTML = html;
+}
+
+/** 執行 Google Sheets API 寫入授權請求 */
+function requestWriteToGoogleSheets() {
+  if (!parsedExcelRows || parsedExcelRows.length === 0) {
+    alert("請先選擇並解析有效的 Excel 檔案！");
+    return;
+  }
+
+  // 嘗試使用 Google OAuth2 Token Client 進行雲端試算表更新
+  if (tokenClient) {
+    tokenClient.requestAccessToken();
+  } else {
+    // 備援：若無 TokenClient 則直接套用至本機主畫面
+    applyParsedExcelToMemory();
+    alert("✅ 已將名單直接套用至目前主畫面！");
+    closeImportModal();
+  }
+}
+
+/** 將資料直接寫入 Google 試算表 (工作表1!A1:E...) */
+async function executeSheetWrite(accessToken) {
+  const currentSheet = userAccessibleSheets[currentSheetIdx];
+  const targetSheetId = currentSheet.id;
+  const range = `工作表1!A1:E${parsedExcelRows.length}`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${targetSheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+
+  try {
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        range: range,
+        majorDimension: "ROWS",
+        values: parsedExcelRows
+      })
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error ? errJson.error.message : "HTTP " + res.status);
+    }
+
+    alert(`🎉 成功自動寫入 Google 試算表 [${currentSheet.name}]！\n系統即將重新同步最新名單。`);
+    closeImportModal();
+    fetchGoogleSheetRoster(false);
+  } catch (err) {
+    console.warn("Google Sheets API 雲端寫入未通過，切換為直接套用模式：", err);
+    applyParsedExcelToMemory();
+    alert(`⚠️ 雲端試算表直接寫入未完成 (${err.message})。\n系統已「直接套用」此名單至目前比賽畫面中！\n(提示：若需保存於 Google 雲端，亦可直接將 Excel 內容貼上至試算表)`);
+    closeImportModal();
+  }
+}
+
+/** 將解析結果直接套用至記憶體 (即時生效) */
+function applyParsedExcelToMemory() {
+  if (!parsedExcelRows || parsedExcelRows.length < 2) return;
+
+  const teamAName = String(parsedExcelRows[0][1] || "A隊").trim();
+  const teamBName = String(parsedExcelRows[0][3] || "B隊").trim();
+
+  const newPools = {
+    A: { name: teamAName, A: [], B: [], Sub: [] },
+    B: { name: teamBName, A: [], B: [], Sub: [] }
+  };
+
+  for (let i = 1; i < parsedExcelRows.length; i++) {
+    const r = parsedExcelRows[i];
+    const num = parseInt(r[0], 10);
+    const nameA = String(r[1] || "").trim();
+    const posA = String(r[2] || "").trim().toUpperCase();
+    const nameB = String(r[3] || "").trim();
+    const posB = String(r[4] || "").trim().toUpperCase();
+
+    if (!isNaN(num)) {
+      if (num >= 1 && num <= 9) {
+        if (nameA) newPools.A.A.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.A.push({ name: nameB, pos: posB });
+      } else if (num >= 10 && num <= 18) {
+        if (nameA) newPools.A.B.push({ name: nameA, pos: posA });
+        if (nameB) newPools.B.B.push({ name: nameB, pos: posB });
+      } else {
+        if (nameA) newPools.A.Sub.push(nameA);
+        if (nameB) newPools.B.Sub.push(nameB);
+      }
+    } else {
+      if (nameA) newPools.A.Sub.push(nameA);
+      if (nameB) newPools.B.Sub.push(nameB);
+    }
+  }
+
+  teamPools = newPools;
+  rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
+  renderLineupTable();
+  loadCurrentPADisplay();
+}
+
 /* ================= 系統初始化與 URL 參數檢查 ================= */
 window.addEventListener("DOMContentLoaded", () => {
   buildBattingModalUI();
 
-  // 檢查是否為學生掃碼開啟 (含 lock=1)
   const params = new URLSearchParams(window.location.search);
   const isStudent = (params.get("lock") === "1");
 
   if (isStudent) {
-    // 學生端完全免登入直接啟動
+    // 學生端免登入極速啟動
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("appContainer").style.display = "block";
     document.getElementById("btnLogoutBtn").style.display = "none";
+    document.getElementById("btnImportExcel").style.display = "none"; // 學生端隱藏匯入
     applyStudentLock(params);
     return;
   }
 
-  // 老師/管理者端：檢查 Session 是否已登入
   const cachedUserStr = sessionStorage.getItem("LL_USER");
   if (cachedUserStr) {
     try {
@@ -900,11 +1128,9 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // 未登入則初始化 Google 登入按鈕
   initGoogleAuth();
 });
 
-/** 學生模式直接啟動與鎖定 */
 function applyStudentLock(params) {
   isStudentLocked = true;
   document.getElementById("studentLockBadge").style.display = "inline-flex";
@@ -916,8 +1142,7 @@ function applyStudentLock(params) {
   const targetSheetName = params.get("sheetName") || "對戰表";
 
   userAccessibleSheets = [{ name: targetSheetName, id: targetSheetId }];
-  const sheetSelect = document.getElementById("battleSheetSelect");
-  sheetSelect.innerHTML = `<option value="0">${targetSheetName}</option>`;
+  document.getElementById("battleSheetSelect").innerHTML = `<option value="0">${targetSheetName}</option>`;
 
   if (params.get("away") && params.get("home")) {
     matchOrder.away = params.get("away");
@@ -1021,7 +1246,6 @@ function changeBattleSheet(val) {
   fetchGoogleSheetRoster(true);
 }
 
-/** 依據所選對戰表 ID 抓取資料 */
 async function fetchGoogleSheetRoster(manual = false) {
   const sheetObj = userAccessibleSheets[currentSheetIdx];
   if (!sheetObj || !sheetObj.id) return;
@@ -1047,7 +1271,7 @@ async function fetchGoogleSheetRoster(manual = false) {
     } catch (err2) {
       badge.className = "sync-status sync-local";
       badge.innerText = "⚪ 未同步 (離線)";
-      if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，請確認試算表已開啟檢視權限。`);
+      if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，請確認試算表開啟檢視權限。`);
       rebuildLineupsFromPools(true);
       refreshInningSelectOptions();
       renderLineupTable();
@@ -1141,7 +1365,7 @@ function parseAndUpdateRosterFromCSV(csv) {
   return false;
 }
 
-/* ================= QR-Code 產生邏輯 (直接夾帶對戰表 ID) ================= */
+/* ================= QR-Code 產生邏輯 ================= */
 let qrcodeInstance = null;
 let isQrZoomed = false;
 
@@ -1164,7 +1388,6 @@ function openQRCodeModal() {
     • 先攻隊伍：<b>${awayName}</b> ｜ 後攻隊伍：<b>${homeName}</b>
   `;
 
-  // 網址直接傳遞 sheetId，學生平板完全不需要登入即可直接存取正確試算表
   const baseUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
   const studentUrl = `${baseUrl}?sheetId=${encodeURIComponent(currentSheet.id)}&sheetName=${encodeURIComponent(currentSheet.name)}&away=${matchOrder.away}&home=${matchOrder.home}&lock=1`;
 
