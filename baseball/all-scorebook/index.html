@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>樂樂棒球比賽記錄系統</title>
+<!-- 引入輕量化 QRCode 生成庫 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root {
     --border-color: #222;
@@ -11,7 +13,6 @@
     --selected-bg: #bae6fd;
     --primary: #2563eb;
     --accent: #059669;
-    --gray: #475569;
     --danger: #ef4444;
   }
   * { box-sizing: border-box; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; touch-action: manipulation; }
@@ -45,26 +46,39 @@
     border-radius: 4px;
     white-space: nowrap;
   }
-  button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: bold; }
+  button { cursor: pointer; color: #fff; border: none; font-weight: bold; transition: opacity 0.15s ease; }
   button:hover { opacity: 0.9; }
-  button.btn-accent { background: var(--accent); }
-  button.btn-gray { background: var(--gray); }
-  button.btn-swap { background: #8b5cf6; }
 
-  /* 狀態燈號 */
+  /* 參照截圖之精準配色 */
+  .btn-dark-slate { background: #384353 !important; } /* 同步對戰表、名單查看 */
+  .btn-swap       { background: #7c3aed !important; } /* 先後攻對調 (紫) */
+  .btn-qr         { background: #0284c7 !important; } /* 產生記錄QR碼 (湛藍) */
+  
+  /* 兩記錄表按鈕：格式與顏色完全一致 (翡翠綠) */
+  .btn-record-view {
+    background: #059669 !important;
+    color: #fff !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-record-view:hover { background: #047857 !important; }
+
+  /* 狀態燈號與鎖定標籤 */
   .sync-status {
     font-size: 11px;
-    padding: 3px 6px;
-    border-radius: 10px;
+    padding: 3px 8px;
+    border-radius: 12px;
     font-weight: bold;
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
     flex-shrink: 0;
   }
-  .sync-online { background: #dcfce7; color: #15803d; }
-  .sync-local { background: #f1f5f9; color: #64748b; }
+  .sync-online  { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+  .sync-local   { background: #f1f5f9; color: #64748b; }
   .sync-loading { background: #fef08a; color: #854d0e; }
+  .lock-badge   { background: #fee2e2; color: #b91c1c; border: 1px solid #f87171; display: none; }
 
   /* 記錄主畫面 */
   .record-view { display: grid; grid-template-columns: 320px 1fr; border: 2px solid var(--border-color); }
@@ -280,7 +294,7 @@
   .hit-marker-group.cur-marker:hover circle { stroke: #fbbf24; stroke-width: 3.5; }
   .hit-marker-group.other-marker { pointer-events: none !important; cursor: default !important; opacity: 0.85; }
 
-  /* 左右下方上一/下一打席按鈕 */
+  /* 左右下方導航按鈕 */
   .field-bottom-nav {
     position: absolute;
     bottom: 12px;
@@ -328,7 +342,7 @@
   .note-label { width: 80px; padding: 8px; text-align: center; border-right: 1px solid var(--border-color); font-weight: bold; background: #f8fafc; }
   .note-input { flex: 1; border: none; padding: 8px 12px; outline: none; font-size: 14px; }
 
-  /* 彈出視窗 */
+  /* 彈出視窗基礎樣式 */
   .modal-backdrop {
     display: none;
     position: fixed;
@@ -352,6 +366,37 @@
   .roster-team-block { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; margin-bottom: 12px; background: #f8fafc; }
   .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
   .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
+
+  /* QR-Code 彈出視窗與放大樣式 */
+  .qr-modal-box {
+    background: #fff;
+    width: 100%;
+    max-width: 440px;
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+    transition: max-width 0.25s ease;
+  }
+  .qr-modal-box.enlarged-mode { max-width: 620px; }
+  #qrcodeContainer {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    background: #fff;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    margin: 10px auto;
+    cursor: zoom-in;
+    transition: transform 0.25s ease;
+  }
+  #qrcodeContainer.is-large {
+    transform: scale(1.7);
+    cursor: zoom-out;
+    margin: 75px auto;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  }
 
   /* 全場大表 */
   #summaryView { display: none; }
@@ -386,14 +431,14 @@
 <body>
 
 <div class="app-container">
-  <!-- 單列工具列 -->
+  <!-- 單列工具列 (配色精準對照截圖) -->
   <div class="toolbar">
     <div class="toolbar-group">
       <label>局數：</label>
       <select id="inningSelect" onchange="changeInning(this.value)"></select>
     </div>
 
-    <!-- 四組對戰表切換 -->
+    <!-- 名冊選擇與同步 -->
     <div class="toolbar-group">
       <label>名冊：</label>
       <select id="battleSheetSelect" onchange="changeBattleSheet(this.value)">
@@ -402,16 +447,19 @@
         <option value="2">對戰表 3</option>
         <option value="3">對戰表 4</option>
       </select>
-      <button class="btn-gray" onclick="fetchGoogleSheetRoster(true)">🔄 同步</button>
+      <button class="btn-dark-slate" onclick="fetchGoogleSheetRoster(true)">🔄 同步對戰表</button>
       <span id="syncStatusBadge" class="sync-status sync-local">⚪ 未同步</span>
+      <span id="lockModeBadge" class="sync-status lock-badge">🔒 學生記錄模式（已鎖定）</span>
     </div>
 
-    <!-- 按鈕組 -->
+    <!-- 功能與記錄表切換按鈕組 -->
     <div class="toolbar-group">
-      <button class="btn-swap" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
-      <button class="btn-gray" onclick="openRosterModal()">📋 名單查看</button>
-      <button onclick="toggleView('record')">記錄主畫面</button>
-      <button class="btn-accent" onclick="toggleView('summary')">生成記錄表 📄</button>
+      <button class="btn-swap" id="btnSwapOrder" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
+      <button class="btn-qr" onclick="openQRModal()">📱 產生記錄QR碼</button>
+      <button class="btn-dark-slate" onclick="openRosterModal()">📋 名單查看</button>
+      <!-- 兩記錄表按鈕：格式與顏色完全一致 -->
+      <button class="btn-record-view" onclick="toggleView('record')">📊 記錄主畫面</button>
+      <button class="btn-record-view" onclick="toggleView('summary')">📄 生成記錄表</button>
     </div>
   </div>
 
@@ -504,8 +552,8 @@
         </svg>
 
         <div class="field-bottom-nav">
-          <button class="field-nav-btn" onclick="navigatePA(-1)">❮ 上一打席</button>
-          <button class="field-nav-btn btn-accent" onclick="navigatePA(1)">下一打席 ❯</button>
+          <button class="field-nav-btn btn-dark-slate" onclick="navigatePA(-1)">❮ 上一打席</button>
+          <button class="field-nav-btn btn-record-view" onclick="navigatePA(1)">下一打席 ❯</button>
         </div>
 
         <div id="ballTypeModal" class="ball-type-modal">
@@ -527,11 +575,30 @@
   <!-- 2. 全場統計大表 -->
   <div id="summaryView">
     <div style="text-align: right; margin-bottom: 10px;">
-      <button onclick="window.print()" class="btn-accent">🖨️ 列印 / 匯出 PDF</button>
+      <button onclick="window.print()" class="btn-record-view" style="padding: 7px 14px; font-size: 14px;">🖨️ 列印 / 匯出 PDF</button>
     </div>
     <div id="summaryTableContainer" style="overflow-x:auto;"></div>
     <div style="margin-top:20px; font-weight:bold; border-bottom:2px solid #000; padding-bottom:4px;">各半局擊球落點分佈一覽表</div>
     <div class="summary-fields-grid" id="summaryMiniFields"></div>
+  </div>
+</div>
+
+<!-- 專屬彈出視窗：產生記錄 QR-Code -->
+<div id="qrModal" class="modal-backdrop">
+  <div class="qr-modal-box" id="qrModalBox">
+    <h3 style="margin: 0 0 6px 0; color: #1e3a8a;">📱 學生掃描記錄 QR 碼</h3>
+    <div style="font-size: 13px; font-weight: bold; color: #475569; margin-bottom: 4px;" id="qrMetaInfo"></div>
+    <div style="font-size: 11px; color: #b91c1c; background: #fee2e2; border-radius: 4px; padding: 4px; margin-bottom: 8px;">
+      🔒 學生掃描後對戰表與先後攻順序將強制鎖定，不可擅自變更
+    </div>
+    
+    <!-- QR碼繪製容器 (支援點擊放大) -->
+    <div id="qrcodeContainer" onclick="toggleQREnlarge()" title="點擊放大/還原 QR 碼"></div>
+    <div style="font-size: 11px; color: #64748b; margin-top: 2px;">💡 提示：點擊上方 QR 碼可切換超大尺寸，方便學生遠端掃描</div>
+
+    <div style="margin-top: 15px; display: flex; justify-content: center; gap: 10px;">
+      <button class="btn-dark-slate" onclick="closeQRModal()">關閉視窗</button>
+    </div>
   </div>
 </div>
 
@@ -578,8 +645,8 @@
     </div>
 
     <div style="text-align: right; display: flex; justify-content: flex-end; gap: 8px;">
-      <button class="btn-gray" onclick="closeRosterModal()">取消</button>
-      <button class="btn-accent" onclick="saveRosterModal()">確認儲存名單</button>
+      <button class="btn-dark-slate" onclick="closeRosterModal()">取消</button>
+      <button class="btn-record-view" onclick="saveRosterModal()">確認儲存名單</button>
     </div>
   </div>
 </div>
@@ -590,7 +657,7 @@ window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
-/** 4 組試算表 ID */
+/** 4 組試算表真實 ID */
 const BATTLE_SHEETS = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
   { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" },
@@ -600,7 +667,7 @@ const BATTLE_SHEETS = [
 
 let currentSheetIdx = 0;
 
-/** 建立乾淨的虛擬預設名冊 (含姓名與守位) */
+/** 建立乾淨的虛擬預設名冊 */
 function createDefaultVirtualPools() {
   const defaultPosA1 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
   const defaultPosA2 = ["3B", "SS", "CF", "2B", "P", "LF", "1B", "RF", "C"];
@@ -633,6 +700,8 @@ let matchOrder = {
 let currentInning = 0;
 let currentPAIndex = 0;
 let tempClickPos = null;
+let isStudentLocked = false;
+let isQRLarge = false;
 
 let inningLineups = Array.from({ length: 8 }, (_, inn) => {
   return Array.from({ length: 9 }, (__, i) => ({
@@ -672,6 +741,7 @@ function getInningMeta(inn) {
 }
 
 function toggleTeamOrder() {
+  if (isStudentLocked) return;
   const temp = matchOrder.away;
   matchOrder.away = matchOrder.home;
   matchOrder.home = temp;
@@ -695,9 +765,6 @@ function refreshInningSelectOptions() {
   sel.value = currentInning;
 }
 
-/** 
- * 需求 1：將試算表中各打序的「選手姓名」與「守備位置」一併套用至陣容中
- */
 function rebuildLineupsFromPools(forceOverride = false) {
   for (let inn = 0; inn < 8; inn++) {
     const meta = getInningMeta(inn);
@@ -718,6 +785,7 @@ function rebuildLineupsFromPools(forceOverride = false) {
 }
 
 function changeBattleSheet(val) {
+  if (isStudentLocked) return;
   currentSheetIdx = parseInt(val, 10);
   teamPools = createDefaultVirtualPools();
   rebuildLineupsFromPools(true);
@@ -763,9 +831,7 @@ async function fetchGoogleSheetRoster(manual = false) {
   loadCurrentPADisplay();
 }
 
-/** 
- * 需求 1：解析包含「A:打序、B:A隊、C:A隊守位、D:B隊、E:B隊守位」的 5 欄 CSV
- */
+/** 解析包含 5 欄的 CSV */
 function parseAndUpdateRosterFromCSV(csv) {
   const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length <= 1) return false;
@@ -776,7 +842,6 @@ function parseAndUpdateRosterFromCSV(csv) {
   };
 
   for (let i = 1; i < lines.length; i++) {
-    // 嚴謹解析逗號與雙引號
     const parts = [];
     let cur = '';
     let inQuotes = false;
@@ -794,11 +859,11 @@ function parseAndUpdateRosterFromCSV(csv) {
     const cleanParts = parts.map(s => s.replace(/^"|"$/g, '').trim());
     if (cleanParts.length < 2) continue;
 
-    const orderStr = cleanParts[0];          // A欄: 打序
-    const nameA = cleanParts[1] || "";       // B欄: A隊姓名
-    const posA = (cleanParts[2] || "").toUpperCase(); // C欄: A隊守位
-    const nameB = cleanParts[3] || "";       // D欄: B隊姓名
-    const posB = (cleanParts[4] || "").toUpperCase(); // E欄: B隊守位
+    const orderStr = cleanParts[0];
+    const nameA = cleanParts[1] || "";
+    const posA = (cleanParts[2] || "").toUpperCase();
+    const nameB = cleanParts[3] || "";
+    const posB = (cleanParts[4] || "").toUpperCase();
 
     const num = parseInt(orderStr, 10);
 
@@ -814,7 +879,6 @@ function parseAndUpdateRosterFromCSV(csv) {
         if (nameB) newPools.B.Sub.push(nameB);
       }
     } else {
-      // 標註為「候補」
       if (nameA) newPools.A.Sub.push(nameA);
       if (nameB) newPools.B.Sub.push(nameB);
     }
@@ -831,7 +895,82 @@ function parseAndUpdateRosterFromCSV(csv) {
   }
 }
 
+/* ================= 產生與放大 QR-Code ================= */
+function openQRModal() {
+  const currentSheet = BATTLE_SHEETS[currentSheetIdx];
+  const awayName = teamPools[matchOrder.away].name;
+  const homeName = teamPools[matchOrder.home].name;
+  
+  const baseUrl = window.location.origin + window.location.pathname;
+  const targetUrl = `${baseUrl}?sheet=${currentSheetIdx}&away=${matchOrder.away}&home=${matchOrder.home}&locked=1`;
+
+  document.getElementById("qrMetaInfo").innerText = `【${currentSheet.name}】 先攻：${awayName} ｜ 後攻：${homeName}`;
+  
+  const container = document.getElementById("qrcodeContainer");
+  container.innerHTML = "";
+  
+  new QRCode(container, {
+    text: targetUrl,
+    width: 200,
+    height: 200,
+    colorDark: "#000000",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+
+  isQRLarge = false;
+  container.classList.remove("is-large");
+  document.getElementById("qrModalBox").classList.remove("enlarged-mode");
+
+  document.getElementById("qrModal").style.display = "flex";
+}
+
+function closeQRModal() {
+  document.getElementById("qrModal").style.display = "none";
+}
+
+function toggleQREnlarge() {
+  isQRLarge = !isQRLarge;
+  const container = document.getElementById("qrcodeContainer");
+  const modalBox = document.getElementById("qrModalBox");
+  if (isQRLarge) {
+    container.classList.add("is-large");
+    modalBox.classList.add("enlarged-mode");
+  } else {
+    container.classList.remove("is-large");
+    modalBox.classList.remove("enlarged-mode");
+  }
+}
+
+// 頁面初始化與學生端鎖定偵測
 window.addEventListener("DOMContentLoaded", () => {
+  const params = new URLSearchParams(window.location.search);
+  
+  if (params.get("locked") === "1") {
+    isStudentLocked = true;
+    
+    if (params.has("sheet")) {
+      currentSheetIdx = parseInt(params.get("sheet"), 10) || 0;
+      document.getElementById("battleSheetSelect").value = currentSheetIdx;
+    }
+    if (params.has("away") && params.has("home")) {
+      matchOrder.away = params.get("away");
+      matchOrder.home = params.get("home");
+    }
+
+    const sheetSelect = document.getElementById("battleSheetSelect");
+    sheetSelect.disabled = true;
+    sheetSelect.style.background = "#e2e8f0";
+    sheetSelect.style.cursor = "not-allowed";
+
+    const swapBtn = document.getElementById("btnSwapOrder");
+    swapBtn.disabled = true;
+    swapBtn.style.opacity = "0.4";
+    swapBtn.style.cursor = "not-allowed";
+
+    document.getElementById("lockModeBadge").style.display = "inline-flex";
+  }
+
   refreshInningSelectOptions();
   rebuildLineupsFromPools(true);
   renderLineupTable();
@@ -846,7 +985,6 @@ function renderLineupTable() {
   const teamObj = teamPools[meta.teamKey];
 
   const groupRoster = teamObj[meta.groupKey];
-  // 提取純姓名供排他性驗證
   const groupNames = groupRoster.map(p => (typeof p === "object" ? p.name : p));
   const eligibleRoster = [...groupNames, ...teamObj.Sub];
 
@@ -863,13 +1001,11 @@ function renderLineupTable() {
       }
     };
 
-    // 需求 2：守位維持下拉選單，且支援手動更改、排他與空白釋放
     const usedPositions = curLineup.filter((p, i) => i !== idx && p.pos !== "").map(p => p.pos);
     const availablePositions = POSITIONS.filter(p => !usedPositions.includes(p) || p === player.pos);
     let posOptions = `<option value="" ${!player.pos ? 'selected' : ''}>--</option>`;
     posOptions += availablePositions.map(p => `<option value="${p}" ${p === player.pos ? 'selected' : ''}>${p}</option>`).join("");
 
-    // 姓名下拉選單
     const usedNames = curLineup.filter((_, i) => i !== idx).map(p => p.name);
     const availableNames = eligibleRoster.filter(n => !usedNames.includes(n) || n === player.name);
 
@@ -925,7 +1061,6 @@ function changePlayerName(idx, newName) {
   renderLineupTable();
 }
 
-/** 需求 2：在網頁上隨時手動微調守位 */
 function changePlayerPos(idx, newPos) {
   inningLineups[currentInning][idx].pos = newPos;
   for (let inn = currentInning + 4; inn < 8; inn += 4) {
