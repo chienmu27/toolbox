@@ -278,7 +278,7 @@
   .import-modal-content {
     background: #fff;
     width: 100%;
-    max-width: 650px;
+    max-width: 680px;
     max-height: 88vh;
     overflow-y: auto;
     border-radius: 12px;
@@ -378,7 +378,6 @@
     </div>
 
     <div id="userBadge" class="user-badge" style="display: none;"></div>
-    <!-- 需求4：修改標籤為「🔒 學生記錄模式」 -->
     <div id="studentLockBadge" class="student-lock-badge">🔒 學生記錄模式</div>
 
     <div class="toolbar-group">
@@ -482,7 +481,7 @@
         </div>
       </div>
 
-      <!-- 需求1 & 3：按鈕名稱修改為「📥 匯入對戰表」與「📋 名單查看」 -->
+      <!-- 底部名單管理專用功能列 -->
       <div class="bottom-action-bar">
         <button class="btn-import bottom-action-btn" id="btnImportExcel" onclick="openImportModal()">📥 匯入對戰表</button>
         <button class="btn-gray bottom-action-btn" id="btnOpenRoster" onclick="openRosterModal()">📋 名單查看</button>
@@ -505,7 +504,6 @@
 <div id="importModal" class="modal-backdrop">
   <div class="import-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
-      <!-- 需求3：修改標題為「📥 匯入對戰表」 -->
       <h3 style="margin: 0; font-size: 17px; color: #1e3a8a;">📥 匯入對戰表</h3>
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeImportModal()">✕</button>
     </div>
@@ -527,7 +525,7 @@
 
     <div id="importPreviewContainer" style="display: none; margin-top: 10px;">
       <div style="font-weight: bold; font-size: 13px; color: #15803d;" id="importPreviewTitle">✅ 檔案解析成功，請確認名單：</div>
-      <div style="max-height: 220px; overflow-y: auto; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 4px;">
+      <div style="max-height: 260px; overflow-y: auto; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 4px;">
         <table class="import-preview-table" id="importPreviewTable"></table>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
@@ -546,7 +544,6 @@
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeQRCodeModal()">✕</button>
     </div>
 
-    <!-- 需求2：修改為「※ 學生端已鎖定目前設定。」 -->
     <div style="margin-top: 10px; font-size: 13px; color: #334155; line-height: 1.5;">
       請學生使用平板掃描此碼開啟記錄系統。<br>
       <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定。</span>
@@ -590,7 +587,7 @@
 <div id="rosterModal" class="modal-backdrop">
   <div class="roster-modal">
     <h3 style="margin: 0 0 10px 0;">📋 當前對戰選手名單</h3>
-    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">格式為「姓名 守位」(如：白皓文 1B)；試算表同步後將自動填入對應守位：</p>
+    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">格式為「姓名 守位」(如：選手A01 1B)；試算表同步後將自動填入對應守位：</p>
     
     <div class="roster-team-block">
       <div style="font-weight:bold; color: #1e3a8a;" id="rosterModalTeamATitle">【A隊】名單設定</div>
@@ -677,13 +674,13 @@ function createDefaultVirtualPools() {
       name: "A隊",
       A: Array.from({length: 9}, (_, i) => ({ name: `選手A0${i+1}`, pos: defaultPosA1[i] })),
       B: Array.from({length: 9}, (_, i) => ({ name: `選手A${i+10}`, pos: defaultPosA2[i] })),
-      Sub: ["A隊候補1", "A隊候補2", "A隊候補3", "A隊候補4", "A隊候補5"]
+      Sub: Array.from({length: 11}, (_, i) => `選手A候補${i+1}`)
     },
     B: {
       name: "B隊",
       A: Array.from({length: 9}, (_, i) => ({ name: `選手B0${i+1}`, pos: defaultPosB1[i] })),
       B: Array.from({length: 9}, (_, i) => ({ name: `選手B${i+10}`, pos: defaultPosB2[i] })),
-      Sub: ["B隊候補1", "B隊候補2", "B隊候補3", "B隊候補4", "B隊候補5"]
+      Sub: Array.from({length: 11}, (_, i) => `選手B候補${i+1}`)
     }
   };
 }
@@ -905,27 +902,48 @@ function logout() {
   }
 }
 
-/* ================= Excel 匯入與範本下載核心功能 ================= */
+/* ================= 2. Excel 匯入與範本下載核心功能 (含虛擬名字與候補名冊) ================= */
+
+/** 下載 Excel 標準範本：使用虛擬名字，並包含 1~18 棒與 11 名候補球員 */
 function downloadExcelTemplate() {
   const templateData = [
-    ["打序", "504", "A隊守位", "502", "B隊守位"],
-    [1, "白皓文", "1B", "賴孝全", "3B"],
-    [2, "林敬宸", "LF", "吳宗穎", "SS"],
-    [3, "朱子祈", "RF", "張博丞", "CF"],
-    [4, "陳則允", "C", "林佑融", "2B"],
-    [5, "陳琦勛", "3B", "林識喆", "P"],
-    [6, "蘇煜甯", "SS", "陳舒平", "LF"],
-    [7, "陳禺安", "CF", "劉翊愷", "1B"],
-    [8, "游曉宇", "2B", "李宗順", "RF"],
-    [9, "林于亨", "P", "李哲諭", "C"],
-    [10, "陳意崴", "3B", "王胤捷", "LF"],
-    [11, "陳佐紹", "SS", "施証元", "1B"],
-    [12, "林宥衡", "CF", "楊詠丞", "RF"],
-    [13, "鐘子維", "2B", "顏伯軒", "C"],
-    [14, "陳品丞", "P", "丁珮芯", "3B"]
+    ["打序", "54", "A隊守位", "52", "B隊守位"],
+    // 先發 A組 (1~9棒)
+    [1, "選手A01", "1B", "選手B01", "3B"],
+    [2, "選手A02", "LF", "選手B02", "SS"],
+    [3, "選手A03", "RF", "選手B03", "CF"],
+    [4, "選手A04", "C",  "選手B04", "2B"],
+    [5, "選手A05", "3B", "選手B05", "P"],
+    [6, "選手A06", "SS", "選手B06", "LF"],
+    [7, "選手A07", "CF", "選手B07", "1B"],
+    [8, "選手A08", "2B", "選手B08", "RF"],
+    [9, "選手A09", "P",  "選手B09", "C"],
+    // 先發 B組 (10~18棒)
+    [10, "選手A10", "3B", "選手B10", "LF"],
+    [11, "選手A11", "SS", "選手B11", "1B"],
+    [12, "選手A12", "CF", "選手B12", "RF"],
+    [13, "選手A13", "2B", "選手B13", "C"],
+    [14, "選手A14", "P",  "選手B14", "3B"],
+    [15, "選手A15", "LF", "選手B15", "SS"],
+    [16, "選手A16", "1B", "選手B16", "CF"],
+    [17, "選手A17", "RF", "選手B17", "2B"],
+    [18, "選手A18", "C",  "選手B18", "P"],
+    // 候補名單 (打序標註「候補」，守位留空，共11名)
+    ["候補", "選手A候補1",  "", "選手B候補1",  ""],
+    ["候補", "選手A候補2",  "", "選手B候補2",  ""],
+    ["候補", "選手A候補3",  "", "選手B候補3",  ""],
+    ["候補", "選手A候補4",  "", "選手B候補4",  ""],
+    ["候補", "選手A候補5",  "", "選手B候補5",  ""],
+    ["候補", "選手A候補6",  "", "選手B候補6",  ""],
+    ["候補", "選手A候補7",  "", "選手B候補7",  ""],
+    ["候補", "選手A候補8",  "", "選手B候補8",  ""],
+    ["候補", "選手A候補9",  "", "選手B候補9",  ""],
+    ["候補", "選手A候補10", "", "選手B候補10", ""],
+    ["候補", "選手A候補11", "", "選手B候補11", ""]
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(templateData);
+  // 設定適當欄寬
   ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }];
 
   const wb = XLSX.utils.book_new();
@@ -980,15 +998,14 @@ function renderImportPreview(rows) {
 
   const teamAName = rows[0][1] || "A隊";
   const teamBName = rows[0][3] || "B隊";
-  title.innerHTML = `✅ 成功解析：先攻隊伍【${teamAName}】vs 後攻隊伍【${teamBName}】，共 ${rows.length - 1} 筆球員資料：`;
+  title.innerHTML = `✅ 成功解析：先攻隊伍【${teamAName}】vs 後攻隊伍【${teamBName}】，共 ${rows.length - 1} 筆球員資料 (含先發與候補)：`;
 
   let html = `<thead><tr><th>打序</th><th>${teamAName}</th><th>A隊守位</th><th>${teamBName}</th><th>B隊守位</th></tr></thead><tbody>`;
-  for (let i = 1; i < Math.min(rows.length, 16); i++) {
+  for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
-    html += `<tr><td>${r[0]}</td><td>${r[1]||''}</td><td>${r[2]||''}</td><td>${r[3]||''}</td><td>${r[4]||''}</td></tr>`;
-  }
-  if (rows.length > 16) {
-    html += `<tr><td colspan="5" style="color:#64748b;">... 更多候補球員已讀取 ...</td></tr>`;
+    const isSub = (String(r[0]).trim() === "候補" || parseInt(r[0], 10) > 18);
+    const rowStyle = isSub ? 'style="background:#fefce8; color:#854d0e;"' : '';
+    html += `<tr ${rowStyle}><td><b>${r[0]}</b></td><td>${r[1]||''}</td><td>${r[2]||''}</td><td>${r[3]||''}</td><td>${r[4]||''}</td></tr>`;
   }
   html += `</tbody>`;
   table.innerHTML = html;
@@ -1100,7 +1117,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("appContainer").style.display = "block";
     document.getElementById("btnLogoutBtn").style.display = "none";
     
-    // 需求1：學生模式下徹底隱藏匯入對戰表、名單查看與整個底層功能列
+    // 學生端隱藏名單管理底部列
     const importBtn = document.getElementById("btnImportExcel");
     if (importBtn) importBtn.style.display = "none";
     const rosterBtn = document.getElementById("btnOpenRoster");
@@ -1353,6 +1370,7 @@ function parseAndUpdateRosterFromCSV(csv) {
         if (nameB) newPools.B.Sub.push(nameB);
       }
     } else {
+      // 處理文字標籤「候補」
       if (nameA) newPools.A.Sub.push(nameA);
       if (nameB) newPools.B.Sub.push(nameB);
     }
