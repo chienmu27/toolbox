@@ -280,14 +280,8 @@
     justify-content: center;
     gap: 6px;
   }
-  .badge-code {
-    font-size: 16px;
-    font-weight: 900;
-  }
-  .badge-name {
-    font-size: 13px;
-    font-weight: bold;
-  }
+  .badge-code { font-size: 16px; font-weight: 900; }
+  .badge-name { font-size: 13px; font-weight: bold; }
   .badge-desc {
     font-size: 11px;
     margin-top: 2px;
@@ -312,9 +306,7 @@
     cursor: pointer;
     transition: background 0.15s;
   }
-  .badge-clear-btn:hover {
-    background: var(--danger);
-  }
+  .badge-clear-btn:hover { background: var(--danger); }
 
   /* 代碼分組色彩 */
   .color-hit { background: #dcfce7; border-color: #4ade80; color: #14532d; }
@@ -374,14 +366,8 @@
     flex-shrink: 0;
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
   }
-  .choice-text {
-    flex: 1;
-    overflow: hidden;
-  }
-  .choice-name {
-    font-weight: bold;
-    font-size: 13px;
-  }
+  .choice-text { flex: 1; overflow: hidden; }
+  .choice-name { font-weight: bold; font-size: 13px; }
   .choice-desc {
     font-size: 11px;
     opacity: 0.85;
@@ -524,9 +510,7 @@
     align-items: center;
     transition: all 0.3s ease;
   }
-  .qr-modal-content.zoomed {
-    max-width: 580px;
-  }
+  .qr-modal-content.zoomed { max-width: 580px; }
   .qr-canvas-box {
     margin: 15px 0 10px 0;
     padding: 14px;
@@ -539,15 +523,7 @@
     justify-content: center;
     align-items: center;
   }
-  .qr-canvas-box:hover {
-    border-color: var(--primary);
-    transform: scale(1.02);
-  }
-  .qr-canvas-box img, .qr-canvas-box canvas {
-    display: block;
-    margin: 0 auto;
-    transition: width 0.2s, height 0.2s;
-  }
+  .qr-canvas-box:hover { border-color: var(--primary); transform: scale(1.02); }
   .qr-hint-tip {
     font-size: 12px;
     color: #64748b;
@@ -607,20 +583,18 @@
         <option value="2">對戰表 3</option>
         <option value="3">對戰表 4</option>
       </select>
-      <!-- 修改按鈕名稱為「同步對戰表」 -->
       <button class="btn-gray" id="btnSyncRoster" onclick="fetchGoogleSheetRoster(true)">🔄 同步對戰表</button>
       <span id="syncStatusBadge" class="sync-status sync-local">⚪ 未同步</span>
     </div>
 
     <!-- 學生鎖定提示標籤 -->
     <div id="studentLockBadge" class="student-lock-badge">
-      🔒 學生記錄模式
+      🔒 學生記錄模式 (攻守與名冊已鎖定)
     </div>
 
     <!-- 按鈕組 -->
     <div class="toolbar-group">
       <button class="btn-swap" id="btnSwapOrder" onclick="toggleTeamOrder()">🔁 先後攻對調</button>
-      <!-- 產生記錄QR碼按鈕 -->
       <button class="btn-qr" id="btnGenQR" onclick="openQRCodeModal()">📱 產生記錄QR碼</button>
       <button class="btn-gray" onclick="openRosterModal()">📋 名單查看</button>
       <button onclick="toggleView('record')">記錄主畫面</button>
@@ -637,7 +611,7 @@
           <thead>
             <tr>
               <th style="width: 75px;">守位</th>
-              <th id="teamNameHeader">A隊 (A組)</th>
+              <th id="teamNameHeader">隊伍資訊</th>
               <th style="width: 48px;">打序</th>
             </tr>
           </thead>
@@ -678,9 +652,7 @@
         <div class="grid-col">
           <div class="grid-header">打擊表現</div>
           <div class="grid-content">
-            <div class="batting-result-trigger" id="battingTriggerZone" onclick="openBattingResultModal()">
-              <!-- 動態渲染目前打擊表現或提示 -->
-            </div>
+            <div class="batting-result-trigger" id="battingTriggerZone" onclick="openBattingResultModal()"></div>
           </div>
         </div>
 
@@ -758,7 +730,6 @@
       <span style="color:#b91c1c; font-weight:bold;">※ 學生端已鎖定目前設定之「對戰名冊」與「先後攻順序」。</span>
     </div>
 
-    <!-- QR Code 容器 (點擊可放大/縮小) -->
     <div class="qr-canvas-box" id="qrContainer" onclick="toggleQrZoom()" title="點擊放大 / 縮小 QR-Code">
       <div id="qrcodeCanvas"></div>
     </div>
@@ -772,7 +743,7 @@
   </div>
 </div>
 
-<!-- 打擊表現選擇視窗 (直覺卡片式) -->
+<!-- 打擊表現選擇視窗 -->
 <div id="battingModal" class="modal-backdrop">
   <div class="batting-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
@@ -780,10 +751,10 @@
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeBattingResultModal()">✕</button>
     </div>
 
-    <div class="batting-group-title">安打類</div>
+    <div class="batting-group-title">安打類 (安全上壘)</div>
     <div class="batting-grid" id="gridHit"></div>
 
-    <div class="batting-group-title">出局類</div>
+    <div class="batting-group-title">出局類 (含甩棒出局)</div>
     <div class="batting-grid" id="gridOut"></div>
 
     <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 8px;">
@@ -796,11 +767,11 @@
 <!-- 名單設定視窗 -->
 <div id="rosterModal" class="modal-backdrop">
   <div class="roster-modal">
-    <h3 style="margin: 0 0 10px 0;">📋 當前對戰選手名單 (A隊 & B隊)</h3>
-    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">格式為「姓名 守位」(如：白皓文 LF)；試算表同步後將自動填入對應守位：</p>
+    <h3 style="margin: 0 0 10px 0;">📋 當前對戰選手名單</h3>
+    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">格式為「姓名 守位」(如：白皓文 1B)；試算表同步後將自動填入對應守位：</p>
     
     <div class="roster-team-block">
-      <div style="font-weight:bold; color: #1e3a8a;">【A隊】名單設定</div>
+      <div style="font-weight:bold; color: #1e3a8a;" id="rosterModalTeamATitle">【A隊】名單設定</div>
       <div class="roster-grid-3">
         <div>
           <label style="font-size: 12px; font-weight:bold;">A組名單 (1~9號)</label>
@@ -818,7 +789,7 @@
     </div>
 
     <div class="roster-team-block">
-      <div style="font-weight:bold; color: #047857;">【B隊】名單設定</div>
+      <div style="font-weight:bold; color: #047857;" id="rosterModalTeamBTitle">【B隊】名單設定</div>
       <div class="roster-grid-3">
         <div>
           <label style="font-size: 12px; font-weight:bold;">A組名單 (1~9號)</label>
@@ -847,6 +818,7 @@ const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
 /** 打擊表現代號配置表 (含甩棒出局 TB) */
 const BATTING_RECORDS_DATA = [
+  { code: "H",  name: "安打",       category: "hit",   desc: "擊出界內球，安全上壘" },
   { code: "1B", name: "一壘安打",   category: "hit",   desc: "擊球後上一壘" },
   { code: "2B", name: "二壘安打",   category: "hit",   desc: "擊球後上二壘" },
   { code: "3B", name: "三壘安打",   category: "hit",   desc: "擊球後上三壘" },
@@ -857,20 +829,20 @@ const BATTING_RECORDS_DATA = [
   { code: "TB", name: "甩棒出局",   category: "out",   desc: "打者擊球後甩出球棒判出局" }
 ];
 
-/** 4 組試算表 ID (已更新對戰表 2 之 ID) */
+/** 4 組試算表 ID */
 const BATTLE_SHEETS = [
   { name: "對戰表 1", id: "1hkOMS8a1xNJ4BIfhPbPphAEybM7lKN0emrgAnKgbZbo" },
-  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" }, // 已修正 ID
+  { name: "對戰表 2", id: "1SuGwI6JguvBCwigKJbLSDnaNbEqUFKWrcNzVgJcJ2hU" },
   { name: "對戰表 3", id: "1x1h4Lpx-lqOROPy7wfBgNmMgamAPpCYZYcvsPItEjL0" },
   { name: "對戰表 4", id: "1txFu9YB_J-sPaucesHNqjPSUq4Xuqr9JoJtu1A-Kpiw" }
 ];
 
 let currentSheetIdx = 0;
-let isStudentLocked = false; // 是否進入學生鎖定模式
+let isStudentLocked = false;
 
 function createDefaultVirtualPools() {
-  const defaultPosA1 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
-  const defaultPosA2 = ["3B", "SS", "CF", "2B", "P", "LF", "1B", "RF", "C"];
+  const defaultPosA1 = ["1B", "LF", "RF", "C", "3B", "SS", "CF", "2B", "P"];
+  const defaultPosA2 = ["3B", "SS", "CF", "2B", "P", "1B", "LF", "RF", "C"];
   const defaultPosB1 = ["3B", "SS", "CF", "2B", "P", "LF", "1B", "RF", "C"];
   const defaultPosB2 = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
@@ -896,12 +868,9 @@ let currentInning = 0;
 let currentPAIndex = 0;
 let tempClickPos = null;
 
-let inningLineups = Array.from({ length: 8 }, (_, inn) => {
-  return Array.from({ length: 9 }, (__, i) => ({
-    pos: "",
-    name: ""
-  }));
-});
+let inningLineups = Array.from({ length: 8 }, () =>
+  Array.from({ length: 9 }, () => ({ pos: "", name: "" }))
+);
 
 let records = Array.from({ length: 8 }, () =>
   Array.from({ length: 9 }, () => ({
@@ -914,10 +883,14 @@ let records = Array.from({ length: 8 }, () =>
   }))
 );
 
+/** 
+ * 安全取得各半局隊伍名稱與資訊 (確保絕不為 undefined)
+ */
 function getInningMeta(inn) {
   const isTop = (inn % 2 === 0);
-  const teamKey = isTop ? matchOrder.away : matchOrder.home;
-  const teamObj = teamPools[teamKey];
+  const teamKey = isTop ? (matchOrder.away || "A") : (matchOrder.home || "B");
+  const teamObj = teamPools[teamKey] || (teamKey === "A" ? { name: "A隊" } : { name: "B隊" });
+  const tName = (teamObj.name && String(teamObj.name).trim()) ? String(teamObj.name).trim() : (teamKey === "A" ? "A隊" : "B隊");
   const innNum = Math.floor(inn / 2) + 1;
   const groupKey = (innNum === 1 || innNum === 3) ? "A" : "B";
   const arrow = isTop ? "▲" : "▼";
@@ -926,10 +899,10 @@ function getInningMeta(inn) {
     isTop,
     arrow,
     teamKey,
-    teamName: teamObj.name,
+    teamName: tName,
     groupKey,
     name: `${innNum} 局 ${arrow}`,
-    title: `${teamObj.name} (${groupKey}組)`
+    title: `${tName} (${groupKey}組)`
   };
 }
 
@@ -939,29 +912,46 @@ function toggleTeamOrder() {
   matchOrder.away = matchOrder.home;
   matchOrder.home = temp;
   
-  refreshInningSelectOptions();
   rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
+/** 
+ * 重整局數下拉選單：加入 try-catch 與安全備用選項，確保永遠不會空白消失
+ */
 function refreshInningSelectOptions() {
   const sel = document.getElementById("inningSelect");
-  sel.innerHTML = "";
-  for (let i = 0; i < 8; i++) {
-    const meta = getInningMeta(i);
-    const opt = document.createElement("option");
-    opt.value = i;
-    opt.innerText = `${meta.name} (${meta.title})`;
-    sel.appendChild(opt);
+  if (!sel) return;
+
+  const currentVal = (currentInning !== undefined && currentInning !== null) ? currentInning : 0;
+  
+  try {
+    let optionsHtml = "";
+    for (let i = 0; i < 8; i++) {
+      const meta = getInningMeta(i);
+      optionsHtml += `<option value="${i}">${meta.name} (${meta.title})</option>`;
+    }
+    sel.innerHTML = optionsHtml;
+    sel.value = currentVal;
+  } catch (err) {
+    console.error("更新局數選單時發生錯誤：", err);
+    let fallbackHtml = "";
+    for (let i = 0; i < 8; i++) {
+      const inn = Math.floor(i / 2) + 1;
+      const arrow = (i % 2 === 0) ? "▲" : "▼";
+      fallbackHtml += `<option value="${i}">${inn} 局 ${arrow}</option>`;
+    }
+    sel.innerHTML = fallbackHtml;
+    sel.value = currentVal;
   }
-  sel.value = currentInning;
 }
 
 function rebuildLineupsFromPools(forceOverride = false) {
   for (let inn = 0; inn < 8; inn++) {
     const meta = getInningMeta(inn);
-    const roster = teamPools[meta.teamKey][meta.groupKey];
+    const roster = (teamPools[meta.teamKey] && teamPools[meta.teamKey][meta.groupKey]) ? teamPools[meta.teamKey][meta.groupKey] : [];
     for (let i = 0; i < 9; i++) {
       if (forceOverride || !records[inn].some(r => r.score > 0 || r.hitX !== null || r.battingResult)) {
         const item = roster[i];
@@ -982,72 +972,113 @@ function changeBattleSheet(val) {
   currentSheetIdx = parseInt(val, 10);
   teamPools = createDefaultVirtualPools();
   rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
   renderLineupTable();
   loadCurrentPADisplay();
   fetchGoogleSheetRoster(true);
 }
 
+/** 
+ * 同步 Google 試算表：採用原生 export?format=csv，完全相容 B1/D1 純數字隊名 (如 504、502)
+ */
 async function fetchGoogleSheetRoster(manual = false) {
   const sheetObj = BATTLE_SHEETS[currentSheetIdx];
   const badge = document.getElementById("syncStatusBadge");
   badge.className = "sync-status sync-loading";
   badge.innerText = "🟡 同步中...";
 
-  const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetObj.id}/gviz/tq?tqx=out:csv`;
+  const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetObj.id}/export?format=csv`;
+  const gvizUrl = `https://docs.google.com/spreadsheets/d/${sheetObj.id}/gviz/tq?tqx=out:csv`;
 
+  let text = "";
   try {
-    const res = await fetch(csvUrl);
-    if (!res.ok) throw new Error("HTTP error " + res.status);
-    const text = await res.text();
-    
-    const hasData = parseAndUpdateRosterFromCSV(text);
-
-    if (hasData) {
-      badge.className = "sync-status sync-online";
-      badge.innerText = "🟢 已同步";
-      if (manual) alert(`✅ [${sheetObj.name}] 正式名單與守位已成功同步！`);
-    } else {
-      badge.className = "sync-status sync-local";
-      badge.innerText = "⚪ 空白試算表";
-      if (manual) alert(`ℹ️ [${sheetObj.name}] 試算表目前為空白，已自動載入虛擬名單！`);
+    let res = await fetch(exportUrl);
+    if (!res.ok) {
+      res = await fetch(gvizUrl);
     }
+    if (!res.ok) throw new Error("HTTP error " + res.status);
+    text = await res.text();
   } catch (err) {
-    console.warn(`[${sheetObj.name}] 連線失敗：`, err);
+    try {
+      const res = await fetch(gvizUrl);
+      if (!res.ok) throw new Error("HTTP error " + res.status);
+      text = await res.text();
+    } catch (err2) {
+      console.warn(`[${sheetObj.name}] 連線失敗：`, err2);
+      badge.className = "sync-status sync-local";
+      badge.innerText = "⚪ 未同步 (離線)";
+      if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，已自動載入虛擬名單。\n請確認試算表已開啟「知道連結的人均可檢視」。`);
+      rebuildLineupsFromPools(true);
+      refreshInningSelectOptions();
+      renderLineupTable();
+      loadCurrentPADisplay();
+      return;
+    }
+  }
+
+  const hasData = parseAndUpdateRosterFromCSV(text);
+
+  if (hasData) {
+    badge.className = "sync-status sync-online";
+    badge.innerText = "🟢 已同步";
+    if (manual) {
+      alert(`✅ [${sheetObj.name}] 正式名單同步成功！\n先攻/A隊隊名：${teamPools.A.name}\n後攻/B隊隊名：${teamPools.B.name}`);
+    }
+  } else {
     badge.className = "sync-status sync-local";
-    badge.innerText = "⚪ 未同步 (離線)";
-    if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，已自動載入虛擬名單。`);
+    badge.innerText = "⚪ 空白試算表";
+    if (manual) alert(`ℹ️ [${sheetObj.name}] 試算表目前為空白或格式不符，已載入預設名單！`);
   }
 
   rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
   renderLineupTable();
   loadCurrentPADisplay();
 }
 
+/** 
+ * 精確 CSV 列解析輔助函式
+ */
+function parseCSVLine(line) {
+  const parts = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let c = 0; c < line.length; c++) {
+    const char = line[c];
+    if (char === '"' || char === "'") inQuotes = !inQuotes;
+    else if (char === ',' && !inQuotes) {
+      parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += char;
+    }
+  }
+  parts.push(cur.trim());
+  return parts.map(s => s.replace(/^["']|["']$/g, '').trim());
+}
+
+/** 
+ * 解析 CSV 並自動擷取 B1 與 D1 隊名 (如 504、502)
+ */
 function parseAndUpdateRosterFromCSV(csv) {
   const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length <= 1) return false;
 
+  // 第 1 列為表頭：A1=打序, B1=A隊名稱(如 504), C1=A隊守位, D1=B隊名稱(如 502), E1=B隊守位
+  const headerParts = parseCSVLine(lines[0]);
+  let customTeamAName = (headerParts[1] || "").replace(/守位$/i, '').trim();
+  let customTeamBName = (headerParts[3] || "").replace(/守位$/i, '').trim();
+
+  if (!customTeamAName) customTeamAName = "A隊";
+  if (!customTeamBName) customTeamBName = "B隊";
+
   const newPools = {
-    A: { name: "A隊", A: [], B: [], Sub: [] },
-    B: { name: "B隊", A: [], B: [], Sub: [] }
+    A: { name: customTeamAName, A: [], B: [], Sub: [] },
+    B: { name: customTeamBName, A: [], B: [], Sub: [] }
   };
 
   for (let i = 1; i < lines.length; i++) {
-    const parts = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let c = 0; c < lines[i].length; c++) {
-      const char = lines[i][c];
-      if (char === '"' || char === "'") inQuotes = !inQuotes;
-      else if (char === ',' && !inQuotes) {
-        parts.push(cur.trim());
-        cur = '';
-      } else {
-        cur += char;
-      }
-    }
-    parts.push(cur.trim());
-    const cleanParts = parts.map(s => s.replace(/^"|"$/g, '').trim());
+    const cleanParts = parseCSVLine(lines[i]);
     if (cleanParts.length < 2) continue;
 
     const orderStr = cleanParts[0];
@@ -1104,18 +1135,13 @@ function checkUrlParamsAndApplyLock() {
     matchOrder.home = homeParam;
   }
 
-  // 判斷是否為學生鎖定模式
   if (lockParam === "1") {
     isStudentLocked = true;
-    // 禁用對戰表選擇與先後攻對調
     document.getElementById("battleSheetSelect").disabled = true;
     document.getElementById("btnSwapOrder").disabled = true;
     document.getElementById("btnSwapOrder").title = "學生記錄模式下已鎖定攻守，無法變動";
-    // 隱藏產生 QR 碼按鈕
     document.getElementById("btnGenQR").style.display = "none";
-    // 顯示鎖定提示標籤
-    const badge = document.getElementById("studentLockBadge");
-    badge.style.display = "inline-flex";
+    document.getElementById("studentLockBadge").style.display = "inline-flex";
   }
 }
 
@@ -1139,12 +1165,11 @@ function openQRCodeModal() {
   const summaryBox = document.getElementById("qrConfigSummary");
   const qrCanvas = document.getElementById("qrcodeCanvas");
 
-  // 重設為標準尺寸
   isQrZoomed = false;
   content.classList.remove("zoomed");
 
-  const awayName = teamPools[matchOrder.away].name;
-  const homeName = teamPools[matchOrder.home].name;
+  const awayName = (teamPools[matchOrder.away] && teamPools[matchOrder.away].name) ? teamPools[matchOrder.away].name : "先攻隊";
+  const homeName = (teamPools[matchOrder.home] && teamPools[matchOrder.home].name) ? teamPools[matchOrder.home].name : "後攻隊";
   const sheetName = BATTLE_SHEETS[currentSheetIdx].name;
 
   summaryBox.innerHTML = `
@@ -1153,12 +1178,10 @@ function openQRCodeModal() {
     • 先攻隊伍：<b>${awayName}</b> ｜ 後攻隊伍：<b>${homeName}</b>
   `;
 
-  // 生成帶有 lock=1 的學生專用網址
   const baseUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
   const studentUrl = `${baseUrl}?sheet=${currentSheetIdx}&away=${matchOrder.away}&home=${matchOrder.home}&lock=1`;
 
   qrCanvas.innerHTML = "";
-  // 建立 200px 尺寸 QR-Code
   qrcodeInstance = new QRCode(qrCanvas, {
     text: studentUrl,
     width: 200,
@@ -1175,7 +1198,6 @@ function closeQRCodeModal() {
   document.getElementById("qrModal").style.display = "none";
 }
 
-/** 點擊 QR-Code 切換特大圖放大/縮小 */
 function toggleQrZoom() {
   const content = document.getElementById("qrModalContent");
   const qrCanvas = document.getElementById("qrcodeCanvas");
@@ -1212,11 +1234,11 @@ function toggleQrZoom() {
 function renderLineupTable() {
   const meta = getInningMeta(currentInning);
   const curLineup = inningLineups[currentInning];
-  const teamObj = teamPools[meta.teamKey];
+  const teamObj = teamPools[meta.teamKey] || { A: [], B: [], Sub: [] };
 
-  const groupRoster = teamObj[meta.groupKey];
+  const groupRoster = teamObj[meta.groupKey] || [];
   const groupNames = groupRoster.map(p => (typeof p === "object" ? p.name : p));
-  const eligibleRoster = [...groupNames, ...teamObj.Sub];
+  const eligibleRoster = [...groupNames, ...(teamObj.Sub || [])];
 
   document.getElementById("teamNameHeader").innerText = meta.title;
   const tbody = document.getElementById("lineupTableBody");
@@ -1246,7 +1268,7 @@ function renderLineupTable() {
     });
     nameOptions += `</optgroup>`;
 
-    const availableSubs = availableNames.filter(n => teamObj.Sub.includes(n));
+    const availableSubs = availableNames.filter(n => (teamObj.Sub || []).includes(n));
     if (availableSubs.length > 0) {
       nameOptions += `<optgroup label="候補名單">`;
       availableSubs.forEach(n => {
@@ -1559,11 +1581,14 @@ function openRosterModal() {
   const formatList = (arr) => arr.map(p => (typeof p === "object" ? `${p.name} ${p.pos || ''}`.trim() : p)).join("\n");
   document.getElementById("awayRosterAInput").value = formatList(teamPools.A.A);
   document.getElementById("awayRosterBInput").value = formatList(teamPools.A.B);
-  document.getElementById("awayRosterSubInput").value = teamPools.A.Sub.join("\n");
+  document.getElementById("awayRosterSubInput").value = (teamPools.A.Sub || []).join("\n");
 
   document.getElementById("homeRosterAInput").value = formatList(teamPools.B.A);
   document.getElementById("homeRosterBInput").value = formatList(teamPools.B.B);
-  document.getElementById("homeRosterSubInput").value = teamPools.B.Sub.join("\n");
+  document.getElementById("homeRosterSubInput").value = (teamPools.B.Sub || []).join("\n");
+
+  document.getElementById("rosterModalTeamATitle").innerText = `【${teamPools.A.name}】名單設定`;
+  document.getElementById("rosterModalTeamBTitle").innerText = `【${teamPools.B.name}】名單設定`;
 
   document.getElementById("rosterModal").style.display = "flex";
 }
@@ -1588,6 +1613,7 @@ function saveRosterModal() {
   teamPools.B.Sub = parsePlain("homeRosterSubInput");
 
   rebuildLineupsFromPools(true);
+  refreshInningSelectOptions();
   renderLineupTable();
   closeRosterModal();
 }
@@ -1627,8 +1653,8 @@ function buildFullSummary() {
     }
   }
 
-  const awayTeamName = teamPools[matchOrder.away].name;
-  const homeTeamName = teamPools[matchOrder.home].name;
+  const awayTeamName = (teamPools[matchOrder.away] && teamPools[matchOrder.away].name) ? teamPools[matchOrder.away].name : "先攻";
+  const homeTeamName = (teamPools[matchOrder.home] && teamPools[matchOrder.home].name) ? teamPools[matchOrder.home].name : "後攻";
 
   let html = `
     <table class="summary-table" style="margin-bottom:8px;">
@@ -1657,7 +1683,6 @@ function buildFullSummary() {
 
   for (let i = 0; i < 9; i++) {
     html += `<tr>`;
-    // 先攻打序 (1~4局)
     html += `<td><b>${i+1}</b></td>`;
     for (let inn = 0; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
@@ -1677,7 +1702,6 @@ function buildFullSummary() {
       `;
     }
 
-    // 後攻打序 (1~4局)
     html += `<td><b>${i+1}</b></td>`;
     for (let inn = 1; inn < 8; inn += 2) {
       const p = inningLineups[inn][i];
@@ -1702,7 +1726,6 @@ function buildFullSummary() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 
-  // 底部落點分佈大表
   const miniContainer = document.getElementById("summaryMiniFields");
   miniContainer.innerHTML = "";
   for (let inn = 0; inn < 8; inn++) {
