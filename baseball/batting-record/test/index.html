@@ -294,7 +294,7 @@
   .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
   .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
 
-  /* 匯入 Excel 專用彈跳視窗樣式 */
+  /* 匯入 Excel 專用彈跳視窗樣式 (含拖曳高亮動畫) */
   .import-modal-content {
     background: #fff;
     width: 100%;
@@ -309,15 +309,22 @@
     border: 2px dashed #94a3b8;
     background: #f8fafc;
     border-radius: 8px;
-    padding: 20px;
+    padding: 24px;
     text-align: center;
     cursor: pointer;
     margin: 12px 0;
-    transition: all 0.2s;
+    transition: all 0.2s ease-in-out;
   }
   .import-drop-zone:hover {
     border-color: var(--primary);
     background: #eff6ff;
+  }
+  /* 拖曳經過時的高亮動畫樣式 */
+  .import-drop-zone.drag-active {
+    border-color: #2563eb !important;
+    background: #dbeafe !important;
+    transform: scale(1.02);
+    box-shadow: 0 4px 15px rgba(37, 99, 235, 0.15);
   }
   .import-preview-table {
     width: 100%;
@@ -521,7 +528,7 @@
   </div>
 </div>
 
-<!-- 3. Excel 匯入與範本下載視窗 -->
+<!-- 3. Excel 匯入與範本下載視窗 (已補齊 HTML5 拖曳專用監聽器) -->
 <div id="importModal" class="modal-backdrop">
   <div class="import-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
@@ -538,10 +545,15 @@
       <button class="btn-accent" onclick="downloadExcelTemplate()">📄 下載對戰表標準範本 (.xlsx)</button>
     </div>
 
-    <div class="import-drop-zone" onclick="document.getElementById('excelFileInput').click()">
+    <!-- 支援點擊與拖曳兩種上傳方式 -->
+    <div class="import-drop-zone" id="importDropZone"
+         onclick="document.getElementById('excelFileInput').click()"
+         ondragover="handleDropZoneOver(event)"
+         ondragleave="handleDropZoneLeave(event)"
+         ondrop="handleDropZoneDrop(event)">
       <div style="font-size: 32px; margin-bottom: 4px;">📊</div>
       <div style="font-weight: bold; color: #1e3a8a;">點擊選擇 Excel 檔或拖曳檔案至此</div>
-      <div style="font-size: 11px; color: #64748b; margin-top: 4px;">支援 .xlsx、.xls、.csv 格式</div>
+      <div style="font-size: 11px; color: #64748b; margin-top: 4px;">支援 .xlsx、.xls、.csv 格式 (可直接拖曳檔案進來釋放)</div>
       <input type="file" id="excelFileInput" style="display: none;" accept=".xlsx, .xls, .csv" onchange="handleExcelFileSelect(event)">
     </div>
 
@@ -655,6 +667,10 @@
 </div>
 
 <script>
+// 全域防護：防止使用者拖曳檔案到非目標區域時，瀏覽器預設開啟或下載檔案
+window.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
+window.addEventListener("drop", function(e) { e.preventDefault(); }, false);
+
 /** 固定寫入之 Google OAuth Client ID */
 const GOOGLE_CLIENT_ID = "341910377782-mjko1n9e5ud8vvp2i7vqpeerg4mm95t4.apps.googleusercontent.com";
 
@@ -923,20 +939,13 @@ function logout() {
   }
 }
 
-/* ================= 2. Excel 匯入與進階範本下載 (ExcelJS: 下拉選單 + 防呆檢核) ================= */
+/* ================= 2. Excel 匯入與進階範本下載 (含拖曳與點擊雙模式上傳) ================= */
 
-/** 
- * 下載 Excel 標準範本：
- * 1. 包含守位英中對照 (G欄與H欄)
- * 2. C欄與E欄加入原生下拉選單 (Data Validation) 參照 =$G$2:$G$10
- * 3. 包含 1~18 棒與 11 名候補球員
- * 4. I欄與J欄嵌入防呆公式，若第1組 (1~9棒) 或第2組 (10~18棒) 守位重複會即時警告
- */
+/** 下載 Excel 標準範本 */
 async function downloadExcelTemplate() {
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet("工作表1");
 
-  // 設定各欄寬度
   ws.columns = [
     { key: "order", width: 8 },  // A: 打序
     { key: "teamA", width: 14 }, // B: A隊
@@ -950,10 +959,8 @@ async function downloadExcelTemplate() {
     { key: "chkB",  width: 18 }  // J: B隊防呆檢核
   ];
 
-  // 表頭
   ws.addRow(["打序", "54", "A隊守位", "52", "B隊守位", "", "守位表", "中文名", "A隊防呆檢核", "B隊防呆檢核"]);
 
-  // G欄與H欄：守備位置英文 & 中文對照表 (G2:H10)
   const posLegend = [
     ["P", "投手"],
     ["C", "捕手"],
@@ -966,7 +973,6 @@ async function downloadExcelTemplate() {
     ["LF", "左外"]
   ];
 
-  // 1~9棒 (第1組)
   const g1 = [
     [1, "選手A01", "1B", "選手B01", "3B"],
     [2, "選手A02", "LF", "選手B02", "SS"],
@@ -979,7 +985,6 @@ async function downloadExcelTemplate() {
     [9, "選手A09", "P",  "選手B09", "C"]
   ];
 
-  // 10~18棒 (第2組)
   const g2 = [
     [10, "選手A10", "3B", "選手B10", "LF"],
     [11, "選手A11", "SS", "選手B11", "1B"],
@@ -992,12 +997,10 @@ async function downloadExcelTemplate() {
     [18, "選手A18", "C",  "選手B18", "P"]
   ];
 
-  // 候補11名
   const subs = Array.from({ length: 11 }, (_, i) => [
     "候補", `選手A候補${i+1}`, "", `選手B候補${i+1}`, ""
   ]);
 
-  // 寫入第1組 (行2~10) 包含對照表與防呆公式
   g1.forEach((row, idx) => {
     const rowNum = idx + 2;
     const legend = posLegend[idx] || ["", ""];
@@ -1009,7 +1012,6 @@ async function downloadExcelTemplate() {
     ]);
   });
 
-  // 寫入第2組 (行11~19) 包含防呆公式
   g2.forEach((row, idx) => {
     const rowNum = idx + 11;
     ws.addRow([
@@ -1020,12 +1022,10 @@ async function downloadExcelTemplate() {
     ]);
   });
 
-  // 寫入候補名冊 (行20~30)
   subs.forEach((row) => {
     ws.addRow([row[0], row[1], row[2], row[3], row[4], "", "", "", "", ""]);
   });
 
-  // 套用下拉選單 (Data Validation: C2:C19 與 E2:E19 參照 $G$2:$G$10)
   const posValidation = {
     type: "list",
     allowBlank: true,
@@ -1040,11 +1040,9 @@ async function downloadExcelTemplate() {
     ws.getCell(`E${r}`).dataValidation = posValidation;
   }
 
-  // 美化表頭與分組背景
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).alignment = { horizontal: "center" };
 
-  // 產生並下載 .xlsx
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
@@ -1061,6 +1059,8 @@ function openImportModal() {
   document.getElementById("importModal").style.display = "flex";
   document.getElementById("importPreviewContainer").style.display = "none";
   document.getElementById("excelFileInput").value = "";
+  const zone = document.getElementById("importDropZone");
+  if (zone) zone.classList.remove("drag-active");
   parsedExcelRows = null;
 }
 
@@ -1068,9 +1068,55 @@ function closeImportModal() {
   document.getElementById("importModal").style.display = "none";
 }
 
+/* ================= 核心修改：HTML5 拖曳事件處理函式 ================= */
+
+/** 拖曳檔案進入目標區塊 */
+function handleDropZoneOver(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  e.dataTransfer.dropEffect = "copy";
+  const zone = document.getElementById("importDropZone");
+  if (zone) zone.classList.add("drag-active");
+}
+
+/** 拖曳檔案離開目標區塊 */
+function handleDropZoneLeave(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const zone = document.getElementById("importDropZone");
+  if (zone) zone.classList.remove("drag-active");
+}
+
+/** 檔案放置（Drop）於目標區塊 */
+function handleDropZoneDrop(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const zone = document.getElementById("importDropZone");
+  if (zone) zone.classList.remove("drag-active");
+
+  const files = e.dataTransfer.files;
+  if (files && files.length > 0) {
+    processExcelFile(files[0]);
+  }
+}
+
+/** 點擊檔案選擇器選檔 */
 function handleExcelFileSelect(event) {
   const file = event.target.files[0];
+  if (file) {
+    processExcelFile(file);
+  }
+}
+
+/** 統一處理點擊與拖曳傳入之檔案 */
+function processExcelFile(file) {
   if (!file) return;
+
+  const fileName = file.name.toLowerCase();
+  if (!fileName.endsWith('.xlsx') && !fileName.endsWith('.xls') && !fileName.endsWith('.csv')) {
+    alert("檔案格式不支援！請上傳 .xlsx、.xls 或 .csv 格式之對戰表。");
+    return;
+  }
 
   const reader = new FileReader();
   reader.onload = function(e) {
@@ -1138,7 +1184,6 @@ function renderImportPreview(rows) {
   const teamAName = rows[0][1] || "A隊";
   const teamBName = rows[0][3] || "B隊";
 
-  // 執行防呆檢核
   const warnings = checkRosterDuplicates(rows);
   let warningHtml = "";
   if (warnings.length > 0) {
@@ -1174,7 +1219,6 @@ function requestWriteToGoogleSheets() {
     return;
   }
 
-  // 若防呆發現重複，先進行確認提示
   const warnings = checkRosterDuplicates(parsedExcelRows);
   if (warnings.length > 0) {
     const confirmProceed = confirm("檢測到名單內有守位重複的情形：\n" + warnings.join("\n") + "\n\n確定仍要寫入試算表嗎？");
