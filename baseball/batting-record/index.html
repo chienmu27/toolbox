@@ -311,8 +311,6 @@
   /* 代碼分組色彩 */
   .color-hit { background: #dcfce7; border-color: #4ade80; color: #14532d; }
   .color-hit .badge-code { color: #15803d; }
-  .color-error { background: #ffedd5; border-color: #fb923c; color: #7c2d12; }
-  .color-error .badge-code { color: #c2410c; }
   .color-out { background: #fee2e2; border-color: #f87171; color: #7f1d1d; }
   .color-out .badge-code { color: #b91c1c; }
 
@@ -320,18 +318,18 @@
   .batting-modal-content {
     background: #fff;
     width: 100%;
-    max-width: 600px;
+    max-width: 580px;
     border-radius: 10px;
     padding: 16px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.3);
   }
   .batting-group-title {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: bold;
-    margin: 8px 0 4px 0;
-    padding-left: 4px;
-    border-left: 3px solid #64748b;
-    color: #475569;
+    margin: 10px 0 6px 0;
+    padding-left: 6px;
+    border-left: 4px solid #64748b;
+    color: #334155;
   }
   .batting-grid {
     display: grid;
@@ -342,7 +340,7 @@
   .batting-choice-item {
     display: flex;
     align-items: center;
-    padding: 8px 10px;
+    padding: 9px 10px;
     border-radius: 6px;
     border: 2px solid transparent;
     cursor: pointer;
@@ -496,7 +494,7 @@
   .roster-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px; }
   .roster-grid-3 textarea { width: 100%; height: 110px; resize: vertical; font-size: 12px; line-height: 1.4; padding: 6px; }
 
-  /* QR-Code 專用彈跳視窗樣式 */
+  /* QR-Code 彈跳視窗樣式 */
   .qr-modal-content {
     background: #fff;
     width: 100%;
@@ -743,7 +741,7 @@
   </div>
 </div>
 
-<!-- 打擊表現選擇視窗 -->
+<!-- 打擊表現選擇視窗 (已刪除守備失誤類，只保留安打類與出局類) -->
 <div id="battingModal" class="modal-backdrop">
   <div class="batting-modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
@@ -751,13 +749,15 @@
       <button class="btn-gray" style="padding: 2px 8px; font-size: 12px;" onclick="closeBattingResultModal()">✕</button>
     </div>
 
+    <!-- 1. 安打類 -->
     <div class="batting-group-title">安打類 (安全上壘)</div>
     <div class="batting-grid" id="gridHit"></div>
 
+    <!-- 2. 出局類 (含甩棒出局) -->
     <div class="batting-group-title">出局類 (含甩棒出局)</div>
     <div class="batting-grid" id="gridOut"></div>
 
-    <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 8px;">
+    <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 10px;">
       <button class="btn-gray" style="background:#ef4444;" onclick="selectBattingResult('')">清除打擊記錄</button>
       <button class="btn-gray" onclick="closeBattingResultModal()">關閉視窗</button>
     </div>
@@ -816,17 +816,23 @@
 <script>
 const POSITIONS = ["LF", "1B", "RF", "C", "3B", "SS", "CF", "2B", "P"];
 
-/** 打擊表現代號配置表 (含甩棒出局 TB) */
+/** 
+ * 打擊表現配置表：
+ * 已完全刪除「E (守備失誤)」與「E5 (傳球出界)」，僅保留安打類與出局類
+ */
 const BATTING_RECORDS_DATA = [
-  { code: "H",  name: "安打",       category: "hit",   desc: "擊出界內球，安全上壘" },
-  { code: "1B", name: "一壘安打",   category: "hit",   desc: "擊球後上一壘" },
-  { code: "2B", name: "二壘安打",   category: "hit",   desc: "擊球後上二壘" },
-  { code: "3B", name: "三壘安打",   category: "hit",   desc: "擊球後上三壘" },
-  { code: "HR", name: "全壘打",     category: "hit",   desc: "擊出全壘打" },
-  { code: "K",  name: "三振",       category: "out",   desc: "打者遭三振出局" },
-  { code: "FO", name: "飛球出局",   category: "out",   desc: "擊出飛球遭接殺" },
-  { code: "GO", name: "滾地球出局", category: "out",   desc: "滾地球遭封殺或判出局" },
-  { code: "TB", name: "甩棒出局",   category: "out",   desc: "打者擊球後甩出球棒判出局" }
+  // 1. 安打類 (category: "hit")
+  { code: "H",  name: "安打",       category: "hit", desc: "擊出界內球，安全上壘" },
+  { code: "1B", name: "一壘安打",   category: "hit", desc: "擊球後上一壘" },
+  { code: "2B", name: "二壘安打",   category: "hit", desc: "擊球後上二壘" },
+  { code: "3B", name: "三壘安打",   category: "hit", desc: "擊球後上三壘" },
+  { code: "HR", name: "全壘打",     category: "hit", desc: "擊出全壘打" },
+  
+  // 2. 出局類 (category: "out")
+  { code: "K",  name: "三振",       category: "out", desc: "打者遭三振出局" },
+  { code: "FO", name: "飛球出局",   category: "out", desc: "擊出飛球遭接殺" },
+  { code: "GO", name: "滾地球出局", category: "out", desc: "滾地球遭封殺或判出局" },
+  { code: "TB", name: "甩棒出局",   category: "out", desc: "打者擊球後甩出球棒判出局" }
 ];
 
 /** 4 組試算表 ID */
@@ -883,9 +889,6 @@ let records = Array.from({ length: 8 }, () =>
   }))
 );
 
-/** 
- * 安全取得各半局隊伍名稱與資訊 (確保絕不為 undefined)
- */
 function getInningMeta(inn) {
   const isTop = (inn % 2 === 0);
   const teamKey = isTop ? (matchOrder.away || "A") : (matchOrder.home || "B");
@@ -918,9 +921,6 @@ function toggleTeamOrder() {
   loadCurrentPADisplay();
 }
 
-/** 
- * 重整局數下拉選單：加入 try-catch 與安全備用選項，確保永遠不會空白消失
- */
 function refreshInningSelectOptions() {
   const sel = document.getElementById("inningSelect");
   if (!sel) return;
@@ -978,9 +978,6 @@ function changeBattleSheet(val) {
   fetchGoogleSheetRoster(true);
 }
 
-/** 
- * 同步 Google 試算表：採用原生 export?format=csv，完全相容 B1/D1 純數字隊名 (如 504、502)
- */
 async function fetchGoogleSheetRoster(manual = false) {
   const sheetObj = BATTLE_SHEETS[currentSheetIdx];
   const badge = document.getElementById("syncStatusBadge");
@@ -993,9 +990,7 @@ async function fetchGoogleSheetRoster(manual = false) {
   let text = "";
   try {
     let res = await fetch(exportUrl);
-    if (!res.ok) {
-      res = await fetch(gvizUrl);
-    }
+    if (!res.ok) res = await fetch(gvizUrl);
     if (!res.ok) throw new Error("HTTP error " + res.status);
     text = await res.text();
   } catch (err) {
@@ -1007,7 +1002,7 @@ async function fetchGoogleSheetRoster(manual = false) {
       console.warn(`[${sheetObj.name}] 連線失敗：`, err2);
       badge.className = "sync-status sync-local";
       badge.innerText = "⚪ 未同步 (離線)";
-      if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，已自動載入虛擬名單。\n請確認試算表已開啟「知道連結的人均可檢視」。`);
+      if (manual) alert(`⚠️ 連線至 [${sheetObj.name}] 失敗，已自動載入虛擬名單。`);
       rebuildLineupsFromPools(true);
       refreshInningSelectOptions();
       renderLineupTable();
@@ -1022,12 +1017,12 @@ async function fetchGoogleSheetRoster(manual = false) {
     badge.className = "sync-status sync-online";
     badge.innerText = "🟢 已同步";
     if (manual) {
-      alert(`✅ [${sheetObj.name}] 正式名單同步成功！\n先攻/A隊隊名：${teamPools.A.name}\n後攻/B隊隊名：${teamPools.B.name}`);
+      alert(`✅ [${sheetObj.name}] 正式名單同步成功！\n先攻隊伍：${teamPools.A.name}\n後攻隊伍：${teamPools.B.name}`);
     }
   } else {
     badge.className = "sync-status sync-local";
     badge.innerText = "⚪ 空白試算表";
-    if (manual) alert(`ℹ️ [${sheetObj.name}] 試算表目前為空白或格式不符，已載入預設名單！`);
+    if (manual) alert(`ℹ️ [${sheetObj.name}] 試算表目前為空白，已載入預設名單！`);
   }
 
   rebuildLineupsFromPools(true);
@@ -1036,9 +1031,6 @@ async function fetchGoogleSheetRoster(manual = false) {
   loadCurrentPADisplay();
 }
 
-/** 
- * 精確 CSV 列解析輔助函式
- */
 function parseCSVLine(line) {
   const parts = [];
   let cur = '';
@@ -1057,14 +1049,10 @@ function parseCSVLine(line) {
   return parts.map(s => s.replace(/^["']|["']$/g, '').trim());
 }
 
-/** 
- * 解析 CSV 並自動擷取 B1 與 D1 隊名 (如 504、502)
- */
 function parseAndUpdateRosterFromCSV(csv) {
   const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length <= 1) return false;
 
-  // 第 1 列為表頭：A1=打序, B1=A隊名稱(如 504), C1=A隊守位, D1=B隊名稱(如 502), E1=B隊守位
   const headerParts = parseCSVLine(lines[0]);
   let customTeamAName = (headerParts[1] || "").replace(/守位$/i, '').trim();
   let customTeamBName = (headerParts[3] || "").replace(/守位$/i, '').trim();
@@ -1114,7 +1102,6 @@ function parseAndUpdateRosterFromCSV(csv) {
   return false;
 }
 
-/** 檢查網址參數並套用學生端鎖定設定 */
 function checkUrlParamsAndApplyLock() {
   const params = new URLSearchParams(window.location.search);
   const sheetParam = params.get("sheet");
@@ -1147,7 +1134,7 @@ function checkUrlParamsAndApplyLock() {
 
 window.addEventListener("DOMContentLoaded", () => {
   checkUrlParamsAndApplyLock();
-  buildBattingModalUI();
+  buildBattingModalUI(); // 建立彈跳視窗內的打擊項目按鈕
   refreshInningSelectOptions();
   rebuildLineupsFromPools(true);
   renderLineupTable();
@@ -1390,13 +1377,17 @@ function renderBattingResultBadge() {
   `;
 }
 
+/** 
+ * 修正版：建立選擇彈窗卡片 (已移除守備失誤類，並加入防護避免卡死)
+ */
 function buildBattingModalUI() {
   const gridHit = document.getElementById("gridHit");
-  const gridError = document.getElementById("gridError");
   const gridOut = document.getElementById("gridOut");
 
+  // 安全防護：若容器不存在則不執行，避免中斷
+  if (!gridHit || !gridOut) return;
+
   gridHit.innerHTML = "";
-  gridError.innerHTML = "";
   gridOut.innerHTML = "";
 
   BATTING_RECORDS_DATA.forEach(item => {
@@ -1412,9 +1403,11 @@ function buildBattingModalUI() {
       </div>
     `;
 
-    if (item.category === "hit") gridHit.appendChild(card);
-    else if (item.category === "error") gridError.appendChild(card);
-    else if (item.category === "out") gridOut.appendChild(card);
+    if (item.category === "hit") {
+      gridHit.appendChild(card);
+    } else if (item.category === "out") {
+      gridOut.appendChild(card);
+    }
   });
 }
 
@@ -1433,6 +1426,7 @@ function selectBattingResult(code) {
   const rec = records[currentInning][currentPAIndex];
   rec.battingResult = code;
 
+  // 輔助推進壘包與得分
   if (code === "1B") rec.b1 = true;
   else if (code === "2B") rec.b2 = true;
   else if (code === "3B") rec.b3 = true;
